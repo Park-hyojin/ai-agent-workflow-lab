@@ -1,13 +1,13 @@
 # AI Agent 개발 환경 실습 계획
 
-AI Agent Workflow Lab · v1.0 · 확정 · 2026-12-28
+AI Agent Workflow Lab · v1.1 · 확정 · 2026-12-28
 
 재고·주문 API 하나를 점진적으로 개발하면서 Skill로 반복 작업을 표준화하고, 독립적으로 맡길 수 있는 작업을 Subagent에 위임한다. 마지막에는 새 세션에서 기존 작업을 이어서 완료한다.
 
 - 기간 1~2주 · 실습 20시간 + 예비 5시간 = 최대 25시간
 - 하루 최대 2시간 30분. 단계별 시간은 기록과 검토를 포함한 예상치다. 일찍 끝나면 다음 단계에 들어가도 된다.
-- 저장소명 제안 `ai-agent-workflow-lab` · 현재 상태는 실습 시작 전
-- 01단계의 읽기 전용 환경 점검부터 시작한다.
+- 저장소 `ai-agent-workflow-lab` · 01. 개발 환경 구성 완료
+- 다음 학습 단계는 02. Agent Skills 기초다.
 
 ## 진행표
 
@@ -16,7 +16,7 @@ AI Agent Workflow Lab · v1.0 · 확정 · 2026-12-28
 | 단계 | 주제 | 예상 시간 | 상태 | 실제 시간 | 학습 기록 |
 |---|---|---:|---|---|---|
 | 00 | 프로젝트 관리 및 계획 | 산정 제외 | 진행 | — | PLAN.md |
-| 01 | 개발 환경 구성 | 2시간 | 대기 | 약 2시간 | 01_environment.md |
+| 01 | 개발 환경 구성 | 2시간 | 완료 | 약 2시간 | 01_environment.md |
 | 02 | Agent Skills 기초 | 1.5시간 | 대기 | — | 02_agent_skills.md |
 | 03 | Agent Skills 탐색 및 활용 | 1.5시간 | 대기 | — | 03_skill_discovery.md |
 | 04 | Superpowers 기반 개발 | 2.5시간 | 대기 | — | 04_superpowers.md |
@@ -44,7 +44,7 @@ AI Agent Workflow Lab · v1.0 · 확정 · 2026-12-28
 - 서버 포트 — 8002 사용
 - 미확인 사항 — Codex Plugin 조회 지연, 실제 작업 시 지침 준수 여부
 - 보류 사항 — Herdr Hook 신뢰 승인
-- Git 상태 — 최초 커밋 전, GitHub 원격 연결 미진행
+- Git 상태 — 최초 커밋(`c223ea1`) 및 GitHub 원격 저장소 Push 완료
 - 누적 시간 — 약 2시간
 
 02단계에서는 기존 Skill의 SKILL.md 구조를 분석하고,

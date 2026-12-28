@@ -32,6 +32,8 @@ Windows PowerShell 5.1과 PowerShell 7이 함께 설치되어 있으며,
 기본 bash 명령은 WSL로 연결된다.
 Git Bash가 필요한 경우 실행 파일의 전체 경로를 사용한다.
 
+GitHub 원격 저장소(`origin`) 연결을 완료하고 최초 커밋(`c223ea1`)을 원격 `main` 브랜치에 Push했다.
+
 ## 3. Python 개발 환경 관리
 
 ### uv의 역할
@@ -292,7 +294,6 @@ Skill 정의 파일과 Plugin 설정의 존재 여부는
 - 실제 구현 과정에서 Agent의 승인 정책 준수 여부 검증
 - 새로운 환경에서 의존성 재현 검증
 - Herdr Hook 신뢰 여부를 09단계에서 검토
-- GitHub 원격 저장소 연결 여부 결정
 
 ## 10. 참고 자료
 
