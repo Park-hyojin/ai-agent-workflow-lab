@@ -1,0 +1,99 @@
+# AI Agent Workflow Lab
+
+AI 코딩 에이전트를 활용한 개발 방법론을 실습하고,
+재사용 가능한 개인 개발 워크플로를 구축하는 프로젝트입니다.
+
+재고·주문 관리 API를 점진적으로 개발하면서 Agent Skills,
+Superpowers, Multi-Agent, Git Worktree를 실습합니다.
+
+현재는 상태 확인 API만 구현되어 있으며, 상품·재고·주문 기능은 단계별로 추가합니다.
+
+전체 학습 계획과 진행 상황은 [PLAN.md](PLAN.md)에서 확인할 수 있습니다.
+
+## 기술 스택
+
+| 구분 | 기술 |
+| --- | --- |
+| Language | Python 3.13 |
+| Package Manager | uv |
+| Backend | FastAPI, Uvicorn, Pydantic |
+| Testing | pytest, HTTPX2 |
+| Code Quality | Ruff |
+| AI Coding Agent | Codex CLI, Claude Code |
+| Version Control | Git |
+
+## 프로젝트 구조
+
+```text
+ai-agent-workflow-lab/
+├── app/
+│   └── main.py           # FastAPI 애플리케이션
+├── tests/
+│   └── test_health.py    # 상태 확인 API 테스트
+├── .gitignore
+├── AGENTS.md             # AI Agent 공통 개발 지침
+├── CLAUDE.md             # Claude Code 지침 및 공통 지침 참조
+├── PLAN.md               # 학습 계획 및 진행 현황
+├── README.md
+├── pyproject.toml        # 프로젝트 및 의존성 설정
+└── uv.lock               # 의존성 잠금 파일
+```
+
+## 개발 환경 구성
+
+Windows 11 및 PowerShell 7 환경을 기준으로 합니다.
+
+### 사전 요구 사항
+
+- Python 3.13
+- uv
+- Git
+
+### 의존성 설치
+
+프로젝트 루트에서 다음 명령어를 실행합니다.
+
+```powershell
+uv sync --locked
+```
+
+`uv.lock`을 기준으로 가상환경과 의존성을 구성합니다.
+
+## 서버 실행
+
+```powershell
+uv run --locked uvicorn app.main:app --reload --port 8002
+```
+
+| 항목 | 주소 |
+| --- | --- |
+| Health Check | http://127.0.0.1:8002/health |
+| Swagger UI | http://127.0.0.1:8002/docs |
+
+서버를 종료하려면 `Ctrl + C`를 누릅니다.
+
+## 테스트 및 코드 품질 검사
+
+### 자동화 테스트
+
+```powershell
+uv run --locked python -m pytest -v
+```
+
+### 정적 분석
+
+```powershell
+uv run --locked ruff check .
+```
+
+### 코드 포맷 검사
+
+```powershell
+uv run --locked ruff format --check .
+```
+
+### 전체 검증
+
+```powershell
+uv run --locked ruff check . && uv run --locked ruff format --check . && uv run --locked python -m pytest -q
+```
