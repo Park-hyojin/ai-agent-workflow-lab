@@ -3,11 +3,15 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Path, status
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.database import connect, init_db
 
 SQLITE_MAX_INTEGER = 2**63 - 1
+# 입출고 요청당 최대 수량. 실습용 정책이며 실제 업무 기준이 아니다.
+MAX_STOCK_QUANTITY = 1_000_000
+
+ProductId = Annotated[int, Path(ge=1, le=SQLITE_MAX_INTEGER)]
 
 
 class ProductCreate(BaseModel):
@@ -20,6 +24,10 @@ class ProductResponse(BaseModel):
     id: int
     name: str
     stock: int
+
+
+class StockChange(BaseModel):
+    quantity: Annotated[int, Field(strict=True, ge=1, le=MAX_STOCK_QUANTITY)]
 
 
 @asynccontextmanager
@@ -47,9 +55,7 @@ def create_product(product: ProductCreate) -> ProductResponse:
 
 
 @app.get("/products/{product_id}")
-def get_product(
-    product_id: Annotated[int, Path(ge=1, le=SQLITE_MAX_INTEGER)],
-) -> ProductResponse:
+def get_product(product_id: ProductId) -> ProductResponse:
     with connect() as connection:
         row = connection.execute(
             "SELECT id, name, stock FROM products WHERE id = ?", (product_id,)
@@ -58,4 +64,33 @@ def get_product(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Product not found"
         )
+    return ProductResponse(id=row[0], name=row[1], stock=row[2])
+
+
+@app.post("/products/{product_id}/stock/receive")
+def receive_stock(product_id: ProductId, change: StockChange) -> ProductResponse:
+    with connect() as connection:
+        row = connection.execute(
+            """
+            UPDATE products SET stock = stock + :quantity
+            WHERE id = :id AND stock <= :limit
+            RETURNING id, name, stock
+            """,
+            {
+                "id": product_id,
+                "quantity": change.quantity,
+                "limit": SQLITE_MAX_INTEGER - change.quantity,
+            },
+        ).fetchone()
+        if row is None:
+            product = connection.execute(
+                "SELECT 1 FROM products WHERE id = ?", (product_id,)
+            ).fetchone()
+            if product is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND, detail="Product not found"
+                )
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="Stock limit exceeded"
+            )
     return ProductResponse(id=row[0], name=row[1], stock=row[2])

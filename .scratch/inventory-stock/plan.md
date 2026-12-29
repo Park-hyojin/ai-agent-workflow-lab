@@ -220,12 +220,12 @@ uv run --locked python -m pytest tests/test_stock.py -q
 
 ### 주기 3-1: 기본 입고
 
-- [ ] **RED:** `test_receive_stock_increases_stock`
+- [x] **RED:** `test_receive_stock_increases_stock`
   - 검증: 10 입고 → 200, 본문 전체가 예를 들어 `{"id": 1, "name": "키보드", "stock": 10}`과 일치, 조회 결과도 동일
   - 예시의 `1`을 고정하지 않고, 요청 경로와 기대값 모두 fixture `product`로 등록한 상품의 ID(`product["id"]`)를 사용한다.
   - 예상: `1 failed`. 경로가 없어 `404 != 200`
-- [ ] **GREEN:** 기본 `int` 입력과 `UPDATE products SET stock = stock + :quantity WHERE id = :id RETURNING id, name, stock`을 사용한다. **재고 상한 조건만 아직 넣지 않으며 `WHERE id = :id`는 반드시 포함한다.** 예상: `1 passed`
-- [ ] **확인 테스트:** 추가 후 파일 전체 실행. 예상: `5 passed`
+- [x] **GREEN:** 기본 `int` 입력과 `UPDATE products SET stock = stock + :quantity WHERE id = :id RETURNING id, name, stock`을 사용한다. **재고 상한 조건만 아직 넣지 않으며 `WHERE id = :id`는 반드시 포함한다.** 예상: `1 passed`
+- [x] **확인 테스트:** 추가 후 파일 전체 실행. 예상: `5 passed`
   - `test_receive_stock_accumulates`: 10, 5 입고 → 15
   - `test_receive_stock_changes_only_requested_product`: 다른 상품의 재고는 0 유지
   - `test_receive_stock_persists_after_restart`: `TestClient`를 다시 열어도 재고 10
@@ -233,47 +233,47 @@ uv run --locked python -m pytest tests/test_stock.py -q
 
 ### 주기 3-2: 수량 검증
 
-- [ ] **RED:** `test_receive_stock_rejects_invalid_quantity` (10건)
+- [x] **RED:** `test_receive_stock_rejects_invalid_quantity` (10건)
   - 검증: 재고를 7로 설정한 뒤 요청 → 422, 오류 위치 `["body", "quantity"]`, 재고 7 유지
   - 예상: `7 failed, 3 passed`. 엄격한 검증과 범위 제한이 없는 것이 원인이다.
     - `"10"`, `10.0`, `true`, `0`, `-1`, `1_000_001`: 200이 반환되어 실패
     - `10**30`: SQLite에 전달되며 `OverflowError`로 실패
     - 누락, `null`, `1.5`: 기본 `int`에서도 422라 처음부터 통과
-- [ ] **GREEN:** `StockChange`에 엄격한 정수와 1~1,000,000 범위를 적용한다. 예상: `10 passed`
-- [ ] **확인 테스트:** 추가 후 파일 전체 실행. 예상: `17 passed`
+- [x] **GREEN:** `StockChange`에 엄격한 정수와 1~1,000,000 범위를 적용한다. 예상: `10 passed`
+- [x] **확인 테스트:** 추가 후 파일 전체 실행. 예상: `17 passed`
   - `test_receive_stock_accepts_quantity_boundary`: 1과 1,000,000 → 200, 재고 일치 (2건)
 
 ### 주기 3-3: 없는 상품
 
-- [ ] **RED:** `test_receive_stock_product_not_found`
+- [x] **RED:** `test_receive_stock_product_not_found`
   - 검증: 기존 상품 재고를 7로 설정하고 `product["id"] + 1`로 요청 → 404, 본문 `{"detail": "Product not found"}`, 기존 상품 재고 7 유지
   - 예상: `1 failed`. 갱신된 행이 없을 때의 처리가 없어 `TypeError`
-- [ ] **GREEN:** 반환된 행이 없으면 404를 발생시킨다. 예상: 해당 테스트 `1 passed`, 파일 전체 `18 passed`
+- [x] **GREEN:** 반환된 행이 없으면 404를 발생시킨다. 예상: 해당 테스트 `1 passed`, 파일 전체 `18 passed`
 
 ### 주기 3-4: 정수 상한
 
-- [ ] **RED:** `test_receive_stock_rejects_exceeding_integer_limit`
+- [x] **RED:** `test_receive_stock_rejects_exceeding_integer_limit`
   - 검증: 재고 `2**63 - 11`에 11 입고 → 409, 본문 `{"detail": "Stock limit exceeded"}`, 재고 유지
   - 예상: `1 failed`. 상한 조건이 없어 `CHECK`의 `sqlite3.IntegrityError`
-- [ ] **GREEN:** `stock <= SQLITE_MAX_INTEGER - quantity` 조건을 추가한다. 행이 없으면 같은 연결에서 상품 존재 여부를 확인해 404와 409를 구분한다. 예상: 해당 테스트 `1 passed`, 파일 전체 `19 passed`
-- [ ] **확인 테스트:** 추가 후 파일 전체 실행. 예상: `20 passed`
+- [x] **GREEN:** `stock <= SQLITE_MAX_INTEGER - quantity` 조건을 추가한다. 행이 없으면 같은 연결에서 상품 존재 여부를 확인해 404와 409를 구분한다. 예상: 해당 테스트 `1 passed`, 파일 전체 `19 passed`
+- [x] **확인 테스트:** 추가 후 파일 전체 실행. 예상: `20 passed`
   - `test_receive_stock_reaches_integer_limit`: 재고 `2**63 - 11`에 10 입고 → 200, 재고 `2**63 - 1`
 
 ### 주기 3-5: 상품 ID 검증
 
-- [ ] **RED:** `test_receive_stock_rejects_invalid_product_id` (3건)
+- [x] **RED:** `test_receive_stock_rejects_invalid_product_id` (3건)
   - 검증: 기존 상품 재고를 7로 설정한 뒤 요청 → 422, 오류 위치 `["path", "product_id"]`, 기존 상품 재고 7 유지
   - 예상: `2 failed, 1 passed`. ID 범위 제한이 없는 것이 원인이다.
     - `"0"`: 404가 반환되어 실패
     - `2**63`: `OverflowError`로 실패
     - `"abc"`: 처음부터 통과
-- [ ] **GREEN:** `ProductId`를 정의해 적용한다. 예상: 해당 테스트 `3 passed`, 파일 전체 `23 passed`
-- [ ] **REFACTOR:** `get_product`도 `ProductId`를 사용하게 해 중복된 경로 검증을 없앤다.
+- [x] **GREEN:** `ProductId`를 정의해 적용한다. 예상: 해당 테스트 `3 passed`, 파일 전체 `23 passed`
+- [x] **REFACTOR:** `get_product`도 `ProductId`를 사용하게 해 중복된 경로 검증을 없앤다.
 
 ### Task 3 완료
 
-- [ ] **전체 검증:** 예상: Ruff 두 검사 통과, `52 passed`
-- [ ] **기록, 보고, 중단:** 진행 기록에 실제 결과를 적고 보고한 뒤 중단한다.
+- [x] **전체 검증:** 예상: Ruff 두 검사 통과, `52 passed`
+- [x] **기록, 보고, 중단:** 진행 기록에 실제 결과를 적고 보고한 뒤 중단한다.
   커밋 제안: `feat: 상품 입고 API 구현`
 
 ---
@@ -431,14 +431,15 @@ Superpowers 7.0.2의 원본과 비교했다.
 - 시작 전 기준 커밋: `3dfd4e8` (사용자 제공)
 - Task 1 시작 전 기준 상태: Ruff 두 검사 통과, `19 passed`
 - Task 2 시작 전 기준 상태: Ruff 두 검사 통과, `28 passed`
+- Task 3 시작 전 기준 상태: Ruff 두 검사 통과, `29 passed`
 
 ### 단계별 상태
 
 | 단계 | 상태 | 실제 전체 검증 결과 | 사용자 커밋 |
 |---|---|---|---|
 | Task 1 | 완료 | Ruff 두 검사 통과, `28 passed` | `abb0d12` |
-| Task 2 | 완료, 사용자 검토 대기 | Ruff 두 검사 통과, `29 passed` | — |
-| Task 3 | 대기 | 미실행 | — |
+| Task 2 | 완료 | Ruff 두 검사 통과, `29 passed` | `de35dc4` |
+| Task 3 | 완료, 사용자 검토 대기 | Ruff 두 검사 통과, `52 passed` | — |
 | Task 4 | 대기 | 미실행 | — |
 | Task 5 | 대기 | 미실행 | — |
 | 교차 검토 | 대기 | 미실행 | — |
@@ -451,11 +452,11 @@ Superpowers 7.0.2의 원본과 비교했다.
 |---|---|---|---|
 | Task 1 | `9 failed`. 모두 `sqlite3.OperationalError: no such column: stock` | `9 passed` | 해당 없음 |
 | Task 2 | `2 failed, 17 passed`. 두 건 모두 응답에 `stock`이 없어 `AssertionError` | `19 passed` | 해당 없음 |
-| 3-1 | 미실행 | 미실행 | 미실행 |
-| 3-2 | 미실행 | 미실행 | 미실행 |
-| 3-3 | 미실행 | 미실행 | 해당 없음 |
-| 3-4 | 미실행 | 미실행 | 미실행 |
-| 3-5 | 미실행 | 미실행 | 해당 없음 |
+| 3-1 | `1 failed`. 경로가 없어 `404 != 200` | `1 passed` | 4건 모두 통과, 파일 전체 `5 passed` |
+| 3-2 | `7 failed, 3 passed`. 6건은 `200 != 422`, `10**30`은 `OverflowError`. 누락, `null`, `1.5`는 처음부터 통과 | `10 passed` | 2건 모두 통과, 파일 전체 `17 passed` |
+| 3-3 | `1 failed`. 갱신된 행이 없을 때의 처리가 없어 `TypeError` | `1 passed`, 파일 전체 `18 passed` | 해당 없음 |
+| 3-4 | `1 failed`. 상한 조건이 없어 `CHECK`의 `sqlite3.IntegrityError` | `1 passed`, 파일 전체 `19 passed` | 1건 통과, 파일 전체 `20 passed` |
+| 3-5 | `2 failed, 1 passed`. `"0"`은 `404 != 422`, `2**63`은 `OverflowError`. `"abc"`는 처음부터 통과 | `3 passed`, 파일 전체 `23 passed` | 해당 없음 |
 | 4-1 | 미실행 | 미실행 | 미실행 |
 | 4-2 | 미실행 | 미실행 | 해당 없음 |
 | 4-3 | 미실행 | 미실행 | 해당 없음 |
