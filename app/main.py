@@ -19,6 +19,7 @@ class ProductCreate(BaseModel):
 class ProductResponse(BaseModel):
     id: int
     name: str
+    stock: int
 
 
 @asynccontextmanager
@@ -38,11 +39,11 @@ def health() -> dict[str, str]:
 @app.post("/products", status_code=status.HTTP_201_CREATED)
 def create_product(product: ProductCreate) -> ProductResponse:
     with connect() as connection:
-        product_id, name = connection.execute(
-            "INSERT INTO products (name) VALUES (?) RETURNING id, name",
+        product_id, name, stock = connection.execute(
+            "INSERT INTO products (name) VALUES (?) RETURNING id, name, stock",
             (product.name,),
         ).fetchone()
-    return ProductResponse(id=product_id, name=name)
+    return ProductResponse(id=product_id, name=name, stock=stock)
 
 
 @app.get("/products/{product_id}")
@@ -51,10 +52,10 @@ def get_product(
 ) -> ProductResponse:
     with connect() as connection:
         row = connection.execute(
-            "SELECT id, name FROM products WHERE id = ?", (product_id,)
+            "SELECT id, name, stock FROM products WHERE id = ?", (product_id,)
         ).fetchone()
     if row is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Product not found"
         )
-    return ProductResponse(id=row[0], name=row[1])
+    return ProductResponse(id=row[0], name=row[1], stock=row[2])

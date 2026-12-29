@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from app import database
 from app.main import app
 
 
@@ -9,9 +10,10 @@ def test_create_product(client):
 
     assert response.status_code == 201
     body = response.json()
-    assert body.keys() == {"id", "name"}
+    assert body.keys() == {"id", "name", "stock"}
     assert isinstance(body["id"], int)
     assert body["name"] == "키보드"
+    assert body["stock"] == 0
 
 
 def test_get_product(client):
@@ -23,6 +25,19 @@ def test_get_product(client):
 
     assert response.status_code == 200
     assert response.json() == created
+
+
+def test_get_product_returns_stored_stock(client):
+    create_response = client.post("/products", json={"name": "키보드"})
+    assert create_response.status_code == 201
+    product_id = create_response.json()["id"]
+    with database.connect() as connection:
+        connection.execute("UPDATE products SET stock = 7 WHERE id = ?", (product_id,))
+
+    response = client.get(f"/products/{product_id}")
+
+    assert response.status_code == 200
+    assert response.json() == {"id": product_id, "name": "키보드", "stock": 7}
 
 
 def test_get_product_returns_requested_product(client):

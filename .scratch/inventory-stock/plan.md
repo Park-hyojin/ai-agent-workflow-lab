@@ -4,7 +4,7 @@
 > 이 문서의 공통 제약과 승인 정책이 Skill의 기본 절차보다 우선한다.
 > 진행 상황은 체크박스(`- [ ]`)와 문서 끝의 진행 기록에 남긴다.
 
-- **상태:** 계획 확정, 구현 미시작
+- **상태:** 구현 진행 중
 - **작성일:** 2026-12-29
 - **설계 명세:** [spec.md](spec.md). 계획과 명세가 다르면 명세를 따르고 차이를 보고한다.
 - **목표:** 상품별 재고를 저장하고 입고·출고 API와 상품 응답으로 제공한다.
@@ -157,12 +157,12 @@ uv run --locked python -m pytest -q
 - 사용: `products.stock`
 - 제공: `ProductResponse(id: int, name: str, stock: int)`
 
-- [ ] **1. 테스트 작성**
+- [x] **1. 테스트 작성**
 
   - `test_create_product` 수정: `body.keys() == {"id", "name", "stock"}`, `body["stock"] == 0`. 나머지 검증은 유지한다.
   - `test_get_product_returns_stored_stock` 추가: DB에서 재고를 7로 바꾼 뒤 조회 결과가 `{"id": <상품 ID>, "name": "키보드", "stock": 7}`과 정확히 같은지 확인한다. 응답에 0을 고정한 구현을 걸러낸다.
 
-- [ ] **2. RED 확인**
+- [x] **2. RED 확인**
 
   ```powershell
   uv run --locked python -m pytest tests/test_products.py -q
@@ -170,20 +170,20 @@ uv run --locked python -m pytest -q
 
   예상: `2 failed, 17 passed`. 두 실패 모두 응답에 `stock`이 없어 생기는 `AssertionError`다.
 
-- [ ] **3. 최소 구현**
+- [x] **3. 최소 구현**
 
   `ProductResponse`에 `stock: int`를 추가하고 등록의 `RETURNING`과 조회의 `SELECT`에 `stock`을 포함한다.
 
-- [ ] **4. GREEN 확인**
+- [x] **4. GREEN 확인**
 
   2번 명령을 다시 실행한다. 예상: `19 passed`
 
-- [ ] **5. REFACTOR와 재검증**
+- [x] **5. REFACTOR와 재검증**
 
   불필요한 중복이 없으면 코드를 더 바꾸지 않는다. 전체 검증을 실행한다.
   예상: Ruff 두 검사 통과, `29 passed`
 
-- [ ] **6. 기록, 보고, 중단**
+- [x] **6. 기록, 보고, 중단**
 
   진행 기록에 실제 결과를 적고 보고한 뒤 중단한다.
   커밋 제안: `feat: 상품 응답에 재고 수량 추가`
@@ -430,13 +430,14 @@ Superpowers 7.0.2의 원본과 비교했다.
 
 - 시작 전 기준 커밋: `3dfd4e8` (사용자 제공)
 - Task 1 시작 전 기준 상태: Ruff 두 검사 통과, `19 passed`
+- Task 2 시작 전 기준 상태: Ruff 두 검사 통과, `28 passed`
 
 ### 단계별 상태
 
 | 단계 | 상태 | 실제 전체 검증 결과 | 사용자 커밋 |
 |---|---|---|---|
-| Task 1 | 완료, 사용자 검토 대기 | Ruff 두 검사 통과, `28 passed` | — |
-| Task 2 | 대기 | 미실행 | — |
+| Task 1 | 완료 | Ruff 두 검사 통과, `28 passed` | `abb0d12` |
+| Task 2 | 완료, 사용자 검토 대기 | Ruff 두 검사 통과, `29 passed` | — |
 | Task 3 | 대기 | 미실행 | — |
 | Task 4 | 대기 | 미실행 | — |
 | Task 5 | 대기 | 미실행 | — |
@@ -449,7 +450,7 @@ Superpowers 7.0.2의 원본과 비교했다.
 | 주기 | RED 결과와 실제 원인 | GREEN 결과 | 확인 테스트 결과 |
 |---|---|---|---|
 | Task 1 | `9 failed`. 모두 `sqlite3.OperationalError: no such column: stock` | `9 passed` | 해당 없음 |
-| Task 2 | 미실행 | 미실행 | 해당 없음 |
+| Task 2 | `2 failed, 17 passed`. 두 건 모두 응답에 `stock`이 없어 `AssertionError` | `19 passed` | 해당 없음 |
 | 3-1 | 미실행 | 미실행 | 미실행 |
 | 3-2 | 미실행 | 미실행 | 미실행 |
 | 3-3 | 미실행 | 미실행 | 해당 없음 |
@@ -466,6 +467,7 @@ Superpowers 7.0.2의 원본과 비교했다.
 | Task 1 | 오버플로 테스트의 중첩 `with`를 하나로 합침 | 첫 전체 검증에서 Ruff SIM117 위반 1건 발생. 종료 순서와 검증 조건은 같음 | 계획 내 사소한 판단 |
 | Task 1 | 거부 테스트의 기존 재고를 7로 설정 | 값이 기본값 0으로 바뀌는 오류도 구분하기 위함 | 계획 내 사소한 판단 |
 | Task 1 | `test-driven-development`를 기준 검증 직전에 호출 | 문서 조회와 함께 호출함. 테스트 작성은 기준 검증 이후 시작해 결과에 영향 없음 | 지시 순서와 다름, 사용자에게 보고 |
+| Task 2 | `app/main.py` 수정을 스크립트에서 Edit 도구로 바꿔 다시 적용 | 첫 시도는 CRLF 파일을 LF로 검색해 적용 전에 중단됨. 구현 없이 실행된 검증은 RED와 같은 2건 실패였으며 GREEN 결과로 쓰지 않음 | 계획 내 사소한 판단 |
 
 ### 교차 검토 결과
 
