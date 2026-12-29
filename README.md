@@ -6,7 +6,7 @@ AI 코딩 에이전트를 활용한 개발 방법론을 실습하고,
 재고·주문 관리 API를 점진적으로 개발하면서 Agent Skills,
 Superpowers, Multi-Agent, Git Worktree를 실습합니다.
 
-현재는 상태 확인 API만 구현되어 있으며, 상품·재고·주문 기능은 단계별로 추가합니다.
+현재는 상태 확인, 상품 등록, 상품 단건 조회 API가 구현되어 있으며, 재고·주문 기능은 단계별로 추가합니다.
 
 전체 학습 계획과 진행 상황은 [PLAN.md](PLAN.md)에서 확인할 수 있습니다.
 
@@ -17,6 +17,7 @@ Superpowers, Multi-Agent, Git Worktree를 실습합니다.
 | Language | Python 3.13 |
 | Package Manager | uv |
 | Backend | FastAPI, Uvicorn, Pydantic |
+| Database | SQLite (Python 표준 라이브러리 sqlite3) |
 | Testing | pytest, HTTPX2 |
 | Code Quality | Ruff |
 | AI Coding Agent | Codex CLI, Claude Code |
@@ -27,9 +28,15 @@ Superpowers, Multi-Agent, Git Worktree를 실습합니다.
 ```text
 ai-agent-workflow-lab/
 ├── app/
+│   ├── database.py       # SQLite 연결 및 테이블 생성
 │   └── main.py           # FastAPI 애플리케이션
+├── docs/
+│   ├── 01_environment.md    # 01단계 학습 기록
+│   └── 02_agent_skills.md   # 02단계 학습 기록
 ├── tests/
-│   └── test_health.py    # 상태 확인 API 테스트
+│   ├── conftest.py       # 테스트 DB 격리 및 공통 fixture
+│   ├── test_health.py    # 상태 확인 API 테스트
+│   └── test_products.py  # 상품 API 테스트
 ├── .gitignore
 ├── AGENTS.md             # AI Agent 공통 개발 지침
 ├── CLAUDE.md             # Claude Code 지침 및 공통 지침 참조
@@ -71,6 +78,20 @@ uv run --locked uvicorn app.main:app --reload --port 8002
 | Swagger UI | http://127.0.0.1:8002/docs |
 
 서버를 종료하려면 `Ctrl + C`를 누릅니다.
+
+서버를 시작하면 프로젝트 루트에 실습용 데이터베이스 `inventory.db`가 없을 경우 생성됩니다.
+자동화 테스트는 테스트마다 별도의 임시 데이터베이스를 사용합니다.
+
+## API
+
+| 메서드 | 경로 | 설명 | 성공 | 오류 |
+| --- | --- | --- | --- | --- |
+| GET | `/health` | 상태 확인 | 200 | - |
+| POST | `/products` | 상품 등록 | 201 | 422 |
+| GET | `/products/{product_id}` | 상품 단건 조회 | 200 | 404, 422 |
+
+상품 등록 요청의 `name`은 앞뒤 공백을 제거한 후 1~100자여야 합니다.
+상품 등록 및 조회 응답은 `id`와 `name`을 반환합니다.
 
 ## 테스트 및 코드 품질 검사
 
