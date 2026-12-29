@@ -1,0 +1,471 @@
+# 재고 입출고 구현 계획
+
+> **실행 방식:** Native `superpowers:executing-plans`를 프로젝트 승인 정책에 맞게 조정해 사용한다.
+> 이 문서의 공통 제약과 승인 정책이 Skill의 기본 절차보다 우선한다.
+> 진행 상황은 체크박스(`- [ ]`)와 문서 끝의 진행 기록에 남긴다.
+
+- **상태:** 계획 확정, 구현 미시작
+- **작성일:** 2026-12-29
+- **설계 명세:** [spec.md](spec.md). 계획과 명세가 다르면 명세를 따르고 차이를 보고한다.
+- **목표:** 상품별 재고를 저장하고 입고·출고 API와 상품 응답으로 제공한다.
+- **구조:** `products.stock`에 저장하고 조건부 `UPDATE` 한 문장으로 검사와 갱신을 처리한다. DB `CHECK`가 최종 무결성을 보호하고 `init_db()`가 기존 DB에 컬럼을 추가한다.
+- **기술:** Python 3.13, FastAPI, Pydantic, 표준 `sqlite3`, pytest, Ruff
+
+**이 문서의 "예상"은 실행 전 예측이다. 실제 결과는 진행 기록에만 적는다.**
+
+## 공통 제약
+
+- **구현하는 동안 개발 서버를 꺼 둔다.** `--reload` 서버가 켜져 있으면 `database.py` 수정 즉시 재시작되어 백업 전에 `inventory.db`가 변경될 수 있다.
+- Task 1~5와 교차 검토에서는 `inventory.db`를 사용하지 않는다.
+- 의존성을 추가하지 않고 각 Task에 명시된 파일만 변경한다. 진행 기록을 위한 이 문서의 갱신은 예외다.
+- 기존 프로젝트 구조를 유지하고 불필요한 추상화를 만들지 않는다.
+- 수량은 엄격한 정수 1~1,000,000이며 100만은 실습용 정책임을 주석에 적는다.
+- 오류 문구는 `Product not found`, `Insufficient stock`, `Stock limit exceeded`를 그대로 사용한다.
+- 모든 재고 `UPDATE`는 최초 구현부터 `WHERE id = :id`를 포함한다.
+- 테스트는 아직 없는 이름을 import하지 않고 경계값을 직접 적는다.
+- 검증 중 자동 수정 옵션을 사용하지 않는다.
+
+### 전체 검증
+
+이 문서에서 "전체 검증"은 프로젝트 루트에서 실행하는 다음 세 명령을 뜻한다.
+
+```powershell
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked python -m pytest -q
+```
+
+### TDD 규칙
+
+- **RED:** 예상한 원인으로 실패하는지 확인한 뒤에만 구현한다. import, 수집, 환경 구성 오류는 인정하지 않는다. 원인이 예상과 다르면 구현하지 않고 먼저 확인한다.
+- **GREEN:** 실패한 테스트를 통과시키는 최소 구현만 작성한다.
+- **확인 테스트:** 앞선 구현으로 이미 통과할 것으로 예상하는 테스트다. 통과를 그대로 기록하고 억지로 실패시키지 않는다. 실패하면 결함으로 보고 원인을 찾아 수정한다.
+- **REFACTOR:** 중복이 실제로 생긴 경우에만 하고 이후 다시 검증한다.
+- 통과를 위해 테스트를 삭제하거나 검증 조건을 완화하지 않는다.
+
+## 승인 정책
+
+| 작업 | 정책 |
+|---|---|
+| Task 구현 | 사용자가 시작을 지시한 Task만 수행 |
+| Task 완료 | 실제 검증 결과를 보고하고 중단. 사용자가 검토하고 커밋한 뒤 지시하면 다음 Task로 진행 |
+| Git 명령 | 사용자가 직접 실행. Agent는 커밋 시점과 메시지만 제안 |
+| 범위, API 계약, DB 구조 변경 | 중단하고 재승인 요청 |
+| 계획 내 사소한 판단 | 진행 기록에 판단과 이유를 남기고 계속 |
+| 설치, 설정 변경, 외부 통신, Subagent | 금지 |
+| 실습용 DB 백업과 최초 반영 | 승인 단계 A에서 별도 승인 |
+| 학습 기록과 진도 갱신 | 승인 단계 B에서 별도 승인 |
+
+## 추가 점검 대상
+
+명세에서 유추되지만 놓치기 쉬운 경우이며 각 Task의 테스트에 포함했다.
+
+1. 이전 구조의 DB로 앱을 시작한 뒤 입고해도 정상 동작 (Task 3)
+2. 서버 재시작 후에도 입고한 재고 유지 (Task 3)
+3. 재고 0인 새 상품의 출고는 409 (Task 4)
+4. `10**30` 같은 매우 큰 수량은 500이 아닌 422 (Task 3, 4)
+5. 앱의 조건을 거치지 않은 정수 초과는 DB `CHECK`가 거부 (Task 1)
+
+## 파일과 의존 관계
+
+| 단계 | 파일 | 책임 | 선행 |
+|---|---|---|---|
+| Task 1 | `app/database.py`, `tests/conftest.py`, `tests/test_database.py`(신규) | 컬럼, 제약, 기존 DB 반영 | 없음 |
+| Task 2 | `app/main.py`, `tests/test_products.py` | 상품 응답의 `stock` | Task 1 |
+| Task 3 | `app/main.py`, `tests/test_stock.py`(신규) | 입고 API | Task 1, 2 |
+| Task 4 | `app/main.py`, `tests/test_stock.py` | 출고 API, 오류 구분 공통화 | Task 3 |
+| Task 5 | `README.md` | API 문서, 최종 검증, 자체 검토 | Task 4 |
+| 교차 검토 | 승인된 수정이 있을 때만 해당 파일 | 독립 검토와 결함 수정 | Task 5 |
+| 승인 단계 A | `inventory.backup.db`(신규), `inventory.db` | 백업과 최초 반영 | 교차 검토 |
+| 승인 단계 B | `docs/04_superpowers.md`(신규), `PLAN.md`, `README.md` | 학습 기록과 진도 | 승인 단계 A |
+
+---
+
+## Task 1: 재고 컬럼과 기존 DB 반영
+
+**파일**
+- 수정: `app/database.py`, `tests/conftest.py`
+- 생성: `tests/test_database.py`
+
+**인터페이스**
+- 사용: `database.connect()`, fixture `isolated_database`
+- 제공: `products.stock`, `STOCK_COLUMN_DEFINITION: str`, fixture `legacy_database`
+- 유지: `init_db() -> None`
+
+- [ ] **1. 기준 상태 확인**
+
+  개발 서버가 꺼져 있는지 확인하고 전체 검증을 실행한다.
+  예상: Ruff 두 검사 통과, `19 passed`
+
+- [ ] **2. 테스트 작성**
+
+  `legacy_database`는 `isolated_database`에 의존한다. `stock`이 없는 기존 `CREATE TABLE`을 실행하고 `(1, "키보드")`, `(2, "마우스")`를 넣는다.
+
+  | 테스트 | 핵심 검증 | 건수 |
+  |---|---|---:|
+  | `test_init_db_creates_stock_with_zero_default` | 새 DB에 `name`만 넣으면 `stock == 0` | 1 |
+  | `test_init_db_adds_stock_to_legacy_database` | 행이 `[(1, "키보드", 0), (2, "마우스", 0)]` | 1 |
+  | `test_init_db_preserves_existing_stock` | 이전 DB 반영 → 재고 7로 변경 → `init_db()` 재실행 후에도 7 | 1 |
+  | `test_stock_constraint_rejects_invalid_value` | 새 DB·이전 DB × `-1`·`1.5` 거부, 값 유지 | 4 |
+  | `test_stock_constraint_rejects_integer_overflow` | 새 DB·이전 DB 각각 `2**63 - 1`에서 `stock + 1` 거부, 값 유지 | 2 |
+
+  제약 테스트는 다음 형태로 거부를 확인하고, 다시 조회해 값이 그대로인지 검증한다.
+
+  ```python
+  with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
+      with database.connect() as connection:
+          connection.execute(
+              "UPDATE products SET stock = ? WHERE id = ?", (value, product_id)
+          )
+  ```
+
+- [ ] **3. RED 확인**
+
+  ```powershell
+  uv run --locked python -m pytest tests/test_database.py -q
+  ```
+
+  예상: `9 failed`. 모두 `sqlite3.OperationalError`이며 원인은 `stock` 컬럼이 없는 것이다(`no such column: stock`).
+
+- [ ] **4. 최소 구현**
+
+  `STOCK_COLUMN_DEFINITION`에 명세 4장의 컬럼 정의를 두고 `CREATE`와 `ALTER`에서 함께 사용한다.
+  `init_db()`는 `PRAGMA table_info(products)`에 `stock`이 없을 때만 `ALTER TABLE`을 실행한다.
+
+- [ ] **5. GREEN 확인**
+
+  3번 명령을 다시 실행한다. 예상: `9 passed`
+
+- [ ] **6. REFACTOR와 재검증**
+
+  컬럼 정의가 한 곳에만 있는지 확인하고 전체 검증을 실행한다.
+  예상: Ruff 두 검사 통과, `28 passed`
+
+- [ ] **7. 기록, 보고, 중단**
+
+  진행 기록에 실제 결과를 적고 보고한 뒤 중단한다.
+  커밋 제안: `feat: 재고 컬럼 추가 및 기존 DB 반영`
+
+---
+
+## Task 2: 상품 응답에 재고 추가
+
+**파일**
+- 수정: `app/main.py`, `tests/test_products.py`
+
+**인터페이스**
+- 사용: `products.stock`
+- 제공: `ProductResponse(id: int, name: str, stock: int)`
+
+- [ ] **1. 테스트 작성**
+
+  - `test_create_product` 수정: `body.keys() == {"id", "name", "stock"}`, `body["stock"] == 0`. 나머지 검증은 유지한다.
+  - `test_get_product_returns_stored_stock` 추가: DB에서 재고를 7로 바꾼 뒤 조회 결과가 `{"id": <상품 ID>, "name": "키보드", "stock": 7}`과 정확히 같은지 확인한다. 응답에 0을 고정한 구현을 걸러낸다.
+
+- [ ] **2. RED 확인**
+
+  ```powershell
+  uv run --locked python -m pytest tests/test_products.py -q
+  ```
+
+  예상: `2 failed, 17 passed`. 두 실패 모두 응답에 `stock`이 없어 생기는 `AssertionError`다.
+
+- [ ] **3. 최소 구현**
+
+  `ProductResponse`에 `stock: int`를 추가하고 등록의 `RETURNING`과 조회의 `SELECT`에 `stock`을 포함한다.
+
+- [ ] **4. GREEN 확인**
+
+  2번 명령을 다시 실행한다. 예상: `19 passed`
+
+- [ ] **5. REFACTOR와 재검증**
+
+  불필요한 중복이 없으면 코드를 더 바꾸지 않는다. 전체 검증을 실행한다.
+  예상: Ruff 두 검사 통과, `29 passed`
+
+- [ ] **6. 기록, 보고, 중단**
+
+  진행 기록에 실제 결과를 적고 보고한 뒤 중단한다.
+  커밋 제안: `feat: 상품 응답에 재고 수량 추가`
+
+---
+
+## Task 3: 입고 API
+
+**파일**
+- 수정: `app/main.py`
+- 생성: `tests/test_stock.py`
+
+**인터페이스**
+- 사용: `ProductResponse`, `connect()`, `SQLITE_MAX_INTEGER`, `legacy_database`
+- 제공
+  - `MAX_STOCK_QUANTITY = 1_000_000`
+  - `StockChange(quantity: int)`: `Field(strict=True, ge=1, le=MAX_STOCK_QUANTITY)`
+  - `ProductId`: 기존 `product_id` 경로 검증의 타입 별칭
+  - `receive_stock(product_id: ProductId, change: StockChange) -> ProductResponse`
+
+**테스트 준비 코드** (`tests/test_stock.py`, 처음 필요한 주기에서 추가)
+- fixture `product`: API로 `키보드`를 등록하고 응답 본문을 반환
+- `set_stock(product_id, stock)`: 임시 DB의 재고를 직접 설정
+- `get_stock(client, product_id)`: 조회 API로 재고 반환
+- `INVALID_PAYLOADS`: 누락, `null`, `"10"`, `10.0`, `1.5`, `true`, `0`, `-1`, `1_000_001`, `10**30`
+- `INVALID_PRODUCT_IDS`: `"abc"`, `"0"`, `str(2**63)`
+
+**실행 명령:** RED와 GREEN은 `-k`로 해당 테스트만, 주기의 끝은 파일 전체를 실행한다.
+
+```powershell
+uv run --locked python -m pytest tests/test_stock.py -q -k "<테스트 이름>"
+uv run --locked python -m pytest tests/test_stock.py -q
+```
+
+### 주기 3-1: 기본 입고
+
+- [ ] **RED:** `test_receive_stock_increases_stock`
+  - 검증: 10 입고 → 200, 본문 전체가 예를 들어 `{"id": 1, "name": "키보드", "stock": 10}`과 일치, 조회 결과도 동일
+  - 예시의 `1`을 고정하지 않고, 요청 경로와 기대값 모두 fixture `product`로 등록한 상품의 ID(`product["id"]`)를 사용한다.
+  - 예상: `1 failed`. 경로가 없어 `404 != 200`
+- [ ] **GREEN:** 기본 `int` 입력과 `UPDATE products SET stock = stock + :quantity WHERE id = :id RETURNING id, name, stock`을 사용한다. **재고 상한 조건만 아직 넣지 않으며 `WHERE id = :id`는 반드시 포함한다.** 예상: `1 passed`
+- [ ] **확인 테스트:** 추가 후 파일 전체 실행. 예상: `5 passed`
+  - `test_receive_stock_accumulates`: 10, 5 입고 → 15
+  - `test_receive_stock_changes_only_requested_product`: 다른 상품의 재고는 0 유지
+  - `test_receive_stock_persists_after_restart`: `TestClient`를 다시 열어도 재고 10
+  - `test_receive_stock_on_legacy_database`: 이전 DB로 앱 시작 후 상품 1에 10 입고 → `키보드`, 재고 10
+
+### 주기 3-2: 수량 검증
+
+- [ ] **RED:** `test_receive_stock_rejects_invalid_quantity` (10건)
+  - 검증: 재고를 7로 설정한 뒤 요청 → 422, 오류 위치 `["body", "quantity"]`, 재고 7 유지
+  - 예상: `7 failed, 3 passed`. 엄격한 검증과 범위 제한이 없는 것이 원인이다.
+    - `"10"`, `10.0`, `true`, `0`, `-1`, `1_000_001`: 200이 반환되어 실패
+    - `10**30`: SQLite에 전달되며 `OverflowError`로 실패
+    - 누락, `null`, `1.5`: 기본 `int`에서도 422라 처음부터 통과
+- [ ] **GREEN:** `StockChange`에 엄격한 정수와 1~1,000,000 범위를 적용한다. 예상: `10 passed`
+- [ ] **확인 테스트:** 추가 후 파일 전체 실행. 예상: `17 passed`
+  - `test_receive_stock_accepts_quantity_boundary`: 1과 1,000,000 → 200, 재고 일치 (2건)
+
+### 주기 3-3: 없는 상품
+
+- [ ] **RED:** `test_receive_stock_product_not_found`
+  - 검증: 기존 상품 재고를 7로 설정하고 `product["id"] + 1`로 요청 → 404, 본문 `{"detail": "Product not found"}`, 기존 상품 재고 7 유지
+  - 예상: `1 failed`. 갱신된 행이 없을 때의 처리가 없어 `TypeError`
+- [ ] **GREEN:** 반환된 행이 없으면 404를 발생시킨다. 예상: 해당 테스트 `1 passed`, 파일 전체 `18 passed`
+
+### 주기 3-4: 정수 상한
+
+- [ ] **RED:** `test_receive_stock_rejects_exceeding_integer_limit`
+  - 검증: 재고 `2**63 - 11`에 11 입고 → 409, 본문 `{"detail": "Stock limit exceeded"}`, 재고 유지
+  - 예상: `1 failed`. 상한 조건이 없어 `CHECK`의 `sqlite3.IntegrityError`
+- [ ] **GREEN:** `stock <= SQLITE_MAX_INTEGER - quantity` 조건을 추가한다. 행이 없으면 같은 연결에서 상품 존재 여부를 확인해 404와 409를 구분한다. 예상: 해당 테스트 `1 passed`, 파일 전체 `19 passed`
+- [ ] **확인 테스트:** 추가 후 파일 전체 실행. 예상: `20 passed`
+  - `test_receive_stock_reaches_integer_limit`: 재고 `2**63 - 11`에 10 입고 → 200, 재고 `2**63 - 1`
+
+### 주기 3-5: 상품 ID 검증
+
+- [ ] **RED:** `test_receive_stock_rejects_invalid_product_id` (3건)
+  - 검증: 기존 상품 재고를 7로 설정한 뒤 요청 → 422, 오류 위치 `["path", "product_id"]`, 기존 상품 재고 7 유지
+  - 예상: `2 failed, 1 passed`. ID 범위 제한이 없는 것이 원인이다.
+    - `"0"`: 404가 반환되어 실패
+    - `2**63`: `OverflowError`로 실패
+    - `"abc"`: 처음부터 통과
+- [ ] **GREEN:** `ProductId`를 정의해 적용한다. 예상: 해당 테스트 `3 passed`, 파일 전체 `23 passed`
+- [ ] **REFACTOR:** `get_product`도 `ProductId`를 사용하게 해 중복된 경로 검증을 없앤다.
+
+### Task 3 완료
+
+- [ ] **전체 검증:** 예상: Ruff 두 검사 통과, `52 passed`
+- [ ] **기록, 보고, 중단:** 진행 기록에 실제 결과를 적고 보고한 뒤 중단한다.
+  커밋 제안: `feat: 상품 입고 API 구현`
+
+---
+
+## Task 4: 출고 API
+
+**파일**
+- 수정: `app/main.py`, `tests/test_stock.py`
+
+**인터페이스**
+- 사용: Task 3의 `ProductId`, `StockChange`, 테스트 준비 코드
+- 제공
+  - `issue_stock(product_id: ProductId, change: StockChange) -> ProductResponse`
+  - `raise_stock_update_error(connection: sqlite3.Connection, product_id: int, conflict_detail: str) -> NoReturn`
+
+`StockChange`와 `ProductId`를 처음부터 재사용하므로 입력 오류 테스트는 RED가 아닌 확인 테스트다.
+실행 명령은 Task 3과 같다.
+
+### 주기 4-1: 기본 출고
+
+- [ ] **RED:** `test_issue_stock_decreases_stock`
+  - 검증: 재고 10에서 3 출고 → 200, 본문 전체 일치, 조회 결과도 7
+  - 예상: `1 failed`. 경로가 없어 `404 != 200`
+- [ ] **GREEN:** `UPDATE products SET stock = stock - :quantity WHERE id = :id RETURNING id, name, stock`을 사용한다. **재고 부족 조건만 아직 넣지 않으며 `WHERE id = :id`는 반드시 포함한다.** 예상: 해당 테스트 `1 passed`, 파일 전체 `24 passed`
+- [ ] **확인 테스트:** 추가 후 파일 전체 실행. 예상: `41 passed`
+  - `test_issue_stock_can_empty_stock`: 재고 10에서 10 출고 → 0
+  - `test_issue_stock_accepts_quantity_boundary`: 재고 1,000,000에서 1 또는 1,000,000 출고 → 999,999 또는 0 (2건)
+  - `test_issue_stock_changes_only_requested_product`: 두 상품 모두 재고 10일 때 다른 상품은 10 유지
+  - `test_issue_stock_rejects_invalid_quantity`: 3-2와 같은 입력과 검증 (10건)
+  - `test_issue_stock_rejects_invalid_product_id`: 3-5와 같은 입력과 검증 (3건)
+
+### 주기 4-2: 재고 부족
+
+- [ ] **RED:** 다음 두 테스트
+  - `test_issue_stock_rejects_exceeding_stock`: 재고 10에서 11 출고 → 409, 본문 `{"detail": "Insufficient stock"}`, 재고 10 유지
+  - `test_issue_stock_rejects_when_stock_is_zero`: 새 상품에서 1 출고 → 409, 같은 본문, 재고 0 유지
+  - 예상: `2 failed`. 재고 조건이 없어 `CHECK`의 `sqlite3.IntegrityError`
+- [ ] **GREEN:** `stock >= quantity` 조건을 추가하고 행이 없으면 409를 발생시킨다. 예상: 해당 테스트 `2 passed`, 파일 전체 `43 passed`
+
+### 주기 4-3: 없는 상품
+
+- [ ] **RED:** `test_issue_stock_product_not_found`
+  - 검증: 기존 상품 재고를 7로 설정하고 `product["id"] + 1`로 요청 → 404, 본문 `{"detail": "Product not found"}`, 기존 상품 재고 7 유지
+  - 예상: `1 failed`. 상품 없음을 구분하지 않아 `409 != 404`
+- [ ] **GREEN:** 상품 존재 여부로 404와 409를 구분한다. 예상: 해당 테스트 `1 passed`, 파일 전체 `44 passed`
+- [ ] **REFACTOR:** 입고와 출고에 중복된 오류 구분만 `raise_stock_update_error`로 추출한다. 두 `UPDATE` 문은 조건이 다르므로 합치지 않는다.
+
+### Task 4 완료
+
+- [ ] **전체 검증:** 예상: Ruff 두 검사 통과, `73 passed`
+- [ ] **기록, 보고, 중단:** 진행 기록에 실제 결과를 적고 보고한 뒤 중단한다.
+  커밋 제안: `feat: 상품 출고 API 구현`
+
+---
+
+## Task 5: README와 최종 검증
+
+**파일**
+- 수정: `README.md`
+
+문서 작업이므로 RED 단계는 없다.
+
+- [ ] **1. `README.md` 수정**
+  - 구현 상태와 API 표에 입고·출고 추가
+  - 상품 응답의 `stock`, 수량 범위와 실습용 정책, 404·409 구분 설명
+  - 서버 시작 시 기존 DB에 `stock`이 추가된다는 안내
+  - 프로젝트 구조에 새 테스트 파일 추가
+- [ ] **2. 계약 대조:** README의 경로, 상태 코드, 오류 문구를 코드와 명세에 비교한다.
+- [ ] **3. 최종 검증:** 전체 검증을 실행한다. 예상: Ruff 두 검사 통과, `73 passed`
+- [ ] **4. 자체 검토:** 변경한 파일을 명세, 공통 제약, 추가 점검 대상과 대조한다.
+- [ ] **5. 기록, 보고, 중단:** AGENTS.md 9장 형식으로 보고하고 중단한다.
+  커밋 제안: `docs: 재고 입출고 API 문서화`
+
+---
+
+## 독립 교차 검토
+
+Task 5의 자체 검토 이후, 승인 단계 A 이전에 진행한다.
+
+- [ ] **1. 자료 준비:** Agent가 검토 요청문을 대화창에 작성한다. 명세, 계획, 추가 점검 대상, 실제 검증 결과, 진행 기록의 판단을 포함한다.
+- [ ] **2. 변경 내용 추출:** 사용자가 Task 1 시작 전 커밋부터 현재까지의 차이를 추출한다. 커밋하지 않은 새 파일은 일반 `git diff`에 나오지 않으므로 `test_database.py`와 `test_stock.py`가 포함됐는지 확인한다.
+- [ ] **3. 검토 실행:** 사용자가 새 ChatGPT 또는 Codex 세션에서 실행한다. Codex는 읽기 전용으로 사용하고 서버 실행과 `inventory.db` 접근은 금지한다.
+- [ ] **4. 결과 검증:** Agent가 지적 사항을 코드와 명세에 대조해 `수정 필요`, `보류`, `해당 없음`으로 나누고 근거를 보고한다. 지적을 그대로 수용하지 않는다.
+- [ ] **5. 승인된 수정:** 사용자가 승인한 항목만 수정한다. 동작 결함은 재현 테스트의 실패를 먼저 확인하고, 수정 후 전체 검증을 다시 실행한다.
+- [ ] **6. 완료 판단:** `수정 필요` 항목이 남지 않으면 완료한다. API 계약, DB 구조, 갱신 조건이 바뀌었다면 바뀐 부분을 다시 교차 검토한다.
+
+**검토 요청 항목:** 명세와 API 계약 일치, 404·409 구분, 거부 시 재고 유지, 정수 상한, 기존 DB 반영과 데이터 보존, 테스트가 놓친 결함, 범위를 벗어난 변경.
+각 지적에는 파일 위치, 재현 조건, 영향을 요구한다.
+
+커밋 제안(수정이 있을 때): `fix: 교차 검토에서 확인한 <결함> 수정`
+
+---
+
+## 승인 단계 A: 실습용 DB 백업과 최초 반영
+
+**교차 검토 완료 후 별도 승인을 받아야 시작한다.**
+
+- [ ] **1. 사전 확인:** 서버가 꺼져 있고 `inventory.backup.db`가 없는지 확인한다. 서버가 켜져 있거나 백업 파일이 있으면 중단하고 보고한다.
+- [ ] **2. 백업:** 원본을 `mode=ro`로 열고 `sqlite3.Connection.backup()`으로 `inventory.backup.db`에 복사한다. 일회성 명령으로 실행하고 스크립트 파일은 만들지 않는다.
+- [ ] **3. 백업 검증:** 백업의 `PRAGMA integrity_check`가 `ok`이고 `id`와 `name` 전체가 원본과 같은지 확인한다. 다르면 서버를 시작하지 않는다.
+- [ ] **4. 최초 반영:** 서버를 시작한다.
+
+  ```powershell
+  uv run --locked uvicorn app.main:app --port 8002
+  ```
+
+- [ ] **5. 동작 확인:** 기존 상품을 조회해 200과 `"stock": 0`을 확인하고, 시작한 서버를 종료한다.
+- [ ] **6. 데이터 확인:** 원본을 읽기 전용으로 열어 `id`와 `name`이 백업과 같고 모든 재고가 0인지 확인한다.
+- [ ] **7. 기록, 보고, 중단**
+
+실습용 DB에 입고와 출고 요청은 보내지 않는다.
+문제가 생기면 멈추고 보고한다. 백업 복원은 원본을 덮어쓰므로 별도 승인을 받는다.
+두 DB 파일은 Git 제외 대상이므로 커밋하지 않는다.
+
+---
+
+## 승인 단계 B: 학습 기록과 진도 갱신
+
+**승인 단계 A 완료 후 별도 승인을 받아야 시작한다.**
+
+- [ ] **1.** `docs/04_superpowers.md`에 설계 결정, 구현 전후 테스트 결과, 각 Skill의 역할, 문제와 해결, 미확인 사항을 기록한다.
+- [ ] **2.** `PLAN.md`의 04단계 상태, 완료 항목, 인수인계 내용을 갱신한다. 실제 시간은 사용자에게 확인한다.
+- [ ] **3.** `README.md`의 학습 문서 표와 프로젝트 구조에 04 문서를 추가한다.
+- [ ] **4.** 실제로 실행한 결과만 적었는지, 링크가 맞는지 확인한다.
+- [ ] **5. 보고, 중단**
+  커밋 제안: `docs: Superpowers 기반 개발 학습 기록 및 진도 갱신`
+
+---
+
+## Superpowers 원본 절차와 달라진 부분
+
+Superpowers 7.0.2의 원본과 비교했다.
+
+| 항목 | 원본 절차 | 이 프로젝트의 적용 |
+|---|---|---|
+| 문서 위치 | `docs/superpowers/specs/`, `docs/superpowers/plans/` | `docs/agents/issue-tracker.md`에 맞춰 `.scratch/inventory-stock/` |
+| 설계 문서 검토 | Subagent가 검토 | Agent 자체 검토와 사용자 검토 |
+| 작업 공간 | Worktree 확인 또는 생성 | 현재 폴더와 `feat/inventory` 브랜치 사용 |
+| 진행 기록 | `.superpowers/sdd/<계획 이름>/`에 기록과 로그 생성 | 폴더를 만들지 않고 이 문서의 진행 기록 사용 |
+| 보조 스크립트 | `task-start`, `task-done`, `review-package` 사용 | 내부에서 Git 명령을 실행하므로 사용하지 않음 |
+| 커밋 | Agent가 Task마다 커밋 | Agent는 제안만 하고 사용자가 직접 실행 |
+| 진행 방식 | Task 사이에 멈추지 않음 | Task마다 보고하고 중단 |
+| 계획과 다른 상황 | Agent가 판단하고 기록 | 사소한 판단만 기록. 범위, 계약, DB 구조 변경은 재승인 |
+| 최종 리뷰 | 새 리뷰어 Subagent | 자체 검토 후 ChatGPT 또는 Codex 교차 검토 |
+| 마무리 | 작업 폴더 삭제 후 병합, PR, 유지 중 선택 | `finishing-a-development-branch`를 호출하지 않고 보고 후 종료 |
+
+`test-driven-development`, `systematic-debugging`, `verification-before-completion`은 이 문서의 제약 안에서 원본 절차를 따른다.
+
+---
+
+## 진행 기록
+
+실제로 실행한 결과만 적는다. 실행하지 않은 항목은 `미실행`으로 둔다.
+
+- 시작 전 기준 커밋: 미기록 (사용자가 확인)
+
+### 단계별 상태
+
+| 단계 | 상태 | 실제 전체 검증 결과 | 사용자 커밋 |
+|---|---|---|---|
+| Task 1 | 대기 | 미실행 | — |
+| Task 2 | 대기 | 미실행 | — |
+| Task 3 | 대기 | 미실행 | — |
+| Task 4 | 대기 | 미실행 | — |
+| Task 5 | 대기 | 미실행 | — |
+| 교차 검토 | 대기 | 미실행 | — |
+| 승인 단계 A | 승인 대기 | 미실행 | 해당 없음 |
+| 승인 단계 B | 승인 대기 | 해당 없음 | — |
+
+### RED·GREEN 실제 결과
+
+| 주기 | RED 결과와 실제 원인 | GREEN 결과 | 확인 테스트 결과 |
+|---|---|---|---|
+| Task 1 | 미실행 | 미실행 | 해당 없음 |
+| Task 2 | 미실행 | 미실행 | 해당 없음 |
+| 3-1 | 미실행 | 미실행 | 미실행 |
+| 3-2 | 미실행 | 미실행 | 미실행 |
+| 3-3 | 미실행 | 미실행 | 해당 없음 |
+| 3-4 | 미실행 | 미실행 | 미실행 |
+| 3-5 | 미실행 | 미실행 | 해당 없음 |
+| 4-1 | 미실행 | 미실행 | 미실행 |
+| 4-2 | 미실행 | 미실행 | 해당 없음 |
+| 4-3 | 미실행 | 미실행 | 해당 없음 |
+
+### 판단과 계획 변경
+
+| 단계 | 내용 | 이유 | 승인 여부 |
+|---|---|---|---|
+| — | 없음 | — | — |
+
+### 교차 검토 결과
+
+| 지적 사항 | 분류 | 근거 | 조치 |
+|---|---|---|---|
+| — | 미실행 | — | — |
