@@ -6,7 +6,7 @@ AI 코딩 에이전트를 활용한 개발 방법론을 실습하고,
 재고·주문 관리 API를 점진적으로 개발하면서 Agent Skills,
 Superpowers, Multi-Agent, Git Worktree를 실습합니다.
 
-현재는 상태 확인, 상품 등록, 상품 단건 조회 API가 구현되어 있으며, 재고·주문 기능은 단계별로 추가합니다.
+현재는 상태 확인, 상품 등록, 상품 단건 조회, 재고 입출고 API가 구현되어 있으며, 주문 기능은 단계별로 추가합니다.
 
 ## 학습 문서
 
@@ -45,7 +45,7 @@ ai-agent-workflow-lab/
 │       ├── LICENSE-mattpocock.txt
 │       └── LICENSE-vercel.txt
 ├── app/
-│   ├── database.py       # SQLite 연결 및 테이블 생성
+│   ├── database.py       # SQLite 연결, 테이블 생성 및 기존 DB 반영
 │   └── main.py           # FastAPI 애플리케이션
 ├── docs/
 │   ├── agents/
@@ -56,8 +56,10 @@ ai-agent-workflow-lab/
 │   └── 03_skill_discovery.md    # 03단계 학습 기록
 ├── tests/
 │   ├── conftest.py       # 테스트 DB 격리 및 공통 fixture
+│   ├── test_database.py  # DB 제약 및 기존 DB 반영 테스트
 │   ├── test_health.py    # 상태 확인 API 테스트
-│   └── test_products.py  # 상품 API 테스트
+│   ├── test_products.py  # 상품 API 테스트
+│   └── test_stock.py     # 재고 입출고 API 테스트
 ├── .gitignore
 ├── AGENTS.md             # AI Agent 공통 개발 지침
 ├── CLAUDE.md             # Claude Code 지침 및 공통 지침 참조
@@ -109,6 +111,14 @@ uv run --locked uvicorn app.main:app --reload --port 8002
 서버를 시작하면 프로젝트 루트에 실습용 데이터베이스 `inventory.db`가 없을 경우 생성됩니다.
 자동화 테스트는 테스트마다 별도의 임시 데이터베이스를 사용합니다.
 
+### 기존 데이터베이스 반영
+
+재고 기능 추가 전에 만든 `inventory.db`가 있으면 서버를 시작할 때 `products` 테이블에 `stock` 컬럼이 자동으로 추가됩니다.
+기존 상품의 `id`와 `name`은 유지되고 재고는 0으로 시작합니다. 이미 `stock` 컬럼이 있으면 변경하지 않습니다.
+
+재고 기능이 포함된 버전을 처음 실행하기 전에 서버를 종료하고 `inventory.db`를 백업하는 것을 권장합니다.
+`--reload`로 실행 중인 서버는 코드가 바뀌면 자동으로 다시 시작되므로 코드를 갱신하기 전에 종료합니다.
+
 ## API
 
 | 메서드 | 경로 | 설명 | 성공 | 오류 |
@@ -116,9 +126,41 @@ uv run --locked uvicorn app.main:app --reload --port 8002
 | GET | `/health` | 상태 확인 | 200 | - |
 | POST | `/products` | 상품 등록 | 201 | 422 |
 | GET | `/products/{product_id}` | 상품 단건 조회 | 200 | 404, 422 |
+| POST | `/products/{product_id}/stock/receive` | 입고 | 200 | 404, 409, 422 |
+| POST | `/products/{product_id}/stock/issue` | 출고 | 200 | 404, 409, 422 |
 
 상품 등록 요청의 `name`은 앞뒤 공백을 제거한 후 1~100자여야 합니다.
-상품 등록 및 조회 응답은 `id`와 `name`을 반환합니다.
+상품 등록, 조회, 입출고 응답은 `id`, `name`, `stock`을 반환합니다.
+`stock`은 현재 재고이며, 등록 직후에는 0이고 입출고 응답에서는 변경 후 수량입니다.
+
+### 재고 입출고
+
+입고와 출고는 같은 형식의 요청을 사용합니다.
+
+```json
+{"quantity": 10}
+```
+
+재고가 0인 상품에 10개를 입고하면 다음과 같이 응답합니다.
+
+```json
+{"id": 1, "name": "키보드", "stock": 10}
+```
+
+`quantity`는 1~1,000,000의 정수여야 합니다. 상한은 실습용 정책이며 실제 업무 기준이 아닙니다.
+`"10"`, `10.0`, `true`처럼 정수 형식이 아닌 값은 변환하지 않고 거부합니다.
+
+### 오류 응답
+
+| 상태 코드 | 발생 조건 | `detail` |
+| --- | --- | --- |
+| 404 | 상품이 없음 | `Product not found` |
+| 409 | 출고 수량이 현재 재고를 초과함 | `Insufficient stock` |
+| 409 | 입고 후 재고가 SQLite 정수 최댓값(`2^63-1`)을 초과함 | `Stock limit exceeded` |
+| 422 | 요청 본문 또는 상품 ID가 검증 규칙에 맞지 않음 | 검증 오류 목록 |
+
+거부된 입출고 요청은 재고를 변경하지 않습니다.
+입출고 요청에는 중복 방지가 없어 같은 요청을 다시 보내면 다시 반영됩니다.
 
 ## 테스트 및 코드 품질 검사
 
