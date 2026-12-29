@@ -15,6 +15,8 @@ Superpowers, Multi-Agent, Git Worktree를 실습합니다.
 | [PLAN.md](PLAN.md) | 전체 학습 계획 및 진행 상황 |
 | [01. 개발 환경 구성](docs/01_environment.md) | Python 개발 환경, 기본 API, AI Agent 공통 지침 |
 | [02. Agent Skills 기초](docs/02_agent_skills.md) | Skill 구조와 호출 방식, 상품 API 구현 |
+| [03. Agent Skills 탐색 및 활용](docs/03_skill_discovery.md) | 외부 Skill 검토와 설치, 재고·주문 업무 규칙 정의 |
+| [GLOSSARY.md](GLOSSARY.md) | 재고·주문 도메인 용어집 |
 
 ## 기술 스택
 
@@ -33,12 +35,25 @@ Superpowers, Multi-Agent, Git Worktree를 실습합니다.
 
 ```text
 ai-agent-workflow-lab/
+├── .claude/
+│   └── skills/           # Claude Code 프로젝트 Skill
+│       ├── domain-modeling/
+│       ├── find-skills/
+│       ├── grill-with-docs/
+│       ├── grilling/
+│       ├── setup-matt-pocock-skills/
+│       ├── LICENSE-mattpocock.txt
+│       └── LICENSE-vercel.txt
 ├── app/
 │   ├── database.py       # SQLite 연결 및 테이블 생성
 │   └── main.py           # FastAPI 애플리케이션
 ├── docs/
-│   ├── 01_environment.md    # 01단계 학습 기록
-│   └── 02_agent_skills.md   # 02단계 학습 기록
+│   ├── agents/
+│   │   ├── domain.md            # 도메인 문서 활용 기준
+│   │   └── issue-tracker.md     # 로컬 이슈 관리 규칙
+│   ├── 01_environment.md        # 01단계 학습 기록
+│   ├── 02_agent_skills.md       # 02단계 학습 기록
+│   └── 03_skill_discovery.md    # 03단계 학습 기록
 ├── tests/
 │   ├── conftest.py       # 테스트 DB 격리 및 공통 fixture
 │   ├── test_health.py    # 상태 확인 API 테스트
@@ -46,11 +61,17 @@ ai-agent-workflow-lab/
 ├── .gitignore
 ├── AGENTS.md             # AI Agent 공통 개발 지침
 ├── CLAUDE.md             # Claude Code 지침 및 공통 지침 참조
+├── GLOSSARY.md           # 도메인 용어집
 ├── PLAN.md               # 학습 계획 및 진행 현황
 ├── README.md
 ├── pyproject.toml        # 프로젝트 및 의존성 설정
 └── uv.lock               # 의존성 잠금 파일
 ```
+
+`.claude/skills/`의 Skill은 [vercel-labs/skills](https://github.com/vercel-labs/skills)와
+[mattpocock/skills](https://github.com/mattpocock/skills)에서 가져왔으며 MIT License를 따릅니다.
+라이선스 전문은 [LICENSE-vercel.txt](.claude/skills/LICENSE-vercel.txt)와
+[LICENSE-mattpocock.txt](.claude/skills/LICENSE-mattpocock.txt)에 있습니다.
 
 ## 개발 환경 구성
 

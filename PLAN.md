@@ -6,8 +6,8 @@ AI Agent Workflow Lab · v1.1 · 확정 · 2026-12-28
 
 - 기간 1~2주 · 실습 20시간 + 예비 5시간 = 최대 25시간
 - 하루 최대 2시간 30분. 단계별 시간은 기록과 검토를 포함한 예상치다. 일찍 끝나면 다음 단계에 들어가도 된다.
-- 저장소 `ai-agent-workflow-lab` · 02. Agent Skills 기초 완료
-- 다음 학습 단계는 03. Agent Skills 탐색 및 활용이다.
+- 저장소 `ai-agent-workflow-lab` · 03. Agent Skills 탐색 및 활용 완료
+- 다음 학습 단계는 04. Superpowers 기반 개발이다.
 
 ## 진행표
 
@@ -18,7 +18,7 @@ AI Agent Workflow Lab · v1.1 · 확정 · 2026-12-28
 | 00 | 프로젝트 관리 및 계획 | 산정 제외 | 진행 | — | PLAN.md |
 | 01 | 개발 환경 구성 | 2시간 | 완료 | 약 2시간 | 01_environment.md |
 | 02 | Agent Skills 기초 | 1.5시간 | 완료 | 미측정 | 02_agent_skills.md |
-| 03 | Agent Skills 탐색 및 활용 | 1.5시간 | 대기 | — | 03_skill_discovery.md |
+| 03 | Agent Skills 탐색 및 활용 | 1.5시간 | 완료 | 미측정 | 03_skill_discovery.md |
 | 04 | Superpowers 기반 개발 | 2.5시간 | 대기 | — | 04_superpowers.md |
 | 05 | 디버깅 및 검증 | 1.5시간 | 대기 | — | 05_debugging.md |
 | 06 | Custom Skills 제작 | 2시간 | 대기 | — | 06_custom_skills.md |
@@ -30,30 +30,36 @@ AI Agent Workflow Lab · v1.1 · 확정 · 2026-12-28
 
 ### 다음 세션에 전달할 내용
 
-- 현재 단계 — 02. Agent Skills 기초 완료
-- 다음 단계 — 03. Agent Skills 탐색 및 활용
+- 현재 단계 — 03. Agent Skills 탐색 및 활용 완료
+- 다음 단계 — 04. Superpowers 기반 개발
 - 저장소 — ai-agent-workflow-lab
-- 현재 브랜치 — main
-- 학습 기록 — docs/01_environment.md, docs/02_agent_skills.md
+- 기준 브랜치 — main
+- 학습 기록 — docs/01_environment.md, docs/02_agent_skills.md, docs/03_skill_discovery.md
 - 개발 환경 — Windows 11, PowerShell 7.7.1, Python 3.13.16, uv 0.14.0
 - 실행 환경 — FastAPI, Uvicorn, Pydantic, pytest, HTTPX2, Ruff
 - Agent 환경 — Codex CLI 0.180.0, Claude Code CLI 2.1.330, Claude Code VS Code 확장 2.1.358(02단계 구현에 사용), Herdr TUI 0.9.5
-- 구현 상태 — Health API, 상품 등록 및 단건 조회 API(SQLite)
+- 구현 상태 — Health API, 상품 등록 및 단건 조회 API(SQLite). 재고·주문 기능은 미구현
+- 업무 규칙 — 재고·주문 규칙 10개, 단계별 보류 사항, 제외 범위 확정. docs/03_skill_discovery.md 8장 참조
+- 도메인 용어 — GLOSSARY.md 기준. ADR은 작성하지 않음
 - 데이터베이스 — 실습용은 루트의 `inventory.db`(Git 제외), 테스트용은 테스트별 임시 DB
-- 검증 결과 — Ruff 통과, pytest 19 passed, Swagger UI 수동 검증 완료
+- 검증 결과(02단계) — Ruff 통과, pytest 19 passed, Swagger UI 수동 검증 완료. 03단계는 코드 변경이 없어 재실행하지 않음
+- 설치한 Skill — `.claude/skills/`에 find-skills, setup-matt-pocock-skills, grill-with-docs, grilling, domain-modeling. 모두 유지하며 Codex 경로에는 설치하지 않음. 원본 라이선스는 같은 폴더의 LICENSE-vercel.txt, LICENSE-mattpocock.txt
+- Skill 설정 — 이슈는 로컬 Markdown(`.scratch/`), Triage 미사용, 도메인 문서는 Single-context. `docs/agents/` 참조
 - 지침 관리 — AGENTS.md 공통 규칙과 CLAUDE.md 참조 구성 완료
-- 지침 검증 — 두 CLI의 새 세션에서 공통 규칙 인식 확인
+- 지침 검증 — 두 CLI의 새 세션에서 공통 규칙 인식 확인(01단계), Claude Code와 Codex의 새 세션에서 이슈·도메인 문서 지침 6개 항목 인식 확인(03단계)
 - 서버 포트 — 8002 사용
 - 미확인 사항(01단계) — Codex Plugin 조회 지연 원인, 새로운 환경에서의 의존성 재현, Codex의 실제 작업 시 지침 준수 여부(Claude Code는 Plan 모드 구현 1회에서 확인)
 - 미확인 사항(02단계) — 암시적 호출의 Skill 사용 여부, 추가 리소스 실제 조회 여부
+- 미확인 사항(03단계) — Skills CLI 배포 코드 전체와 취약점, setup Skill의 첫 호출 실패 원인, 세션 로그를 통한 하위 Skill 호출 및 절차 준수 여부
 - 알려진 제한 — 상품명에 단독 서로게이트 입력 시 422가 아닌 500 반환
-- 보류 사항 — Herdr Hook 신뢰 승인
-- Git 기준 — 02단계 시작 기준 커밋 `7750eb9`. 최신 커밋, 작업 트리, 원격 반영 상태는 세션 재개 시 확인
-- 누적 시간 — 02단계 미측정으로 산정하지 않음(01단계 약 2시간)
+- 보류 사항 — Herdr Hook 신뢰 승인, `.scratch/`의 Git 포함 여부(현재 제외 대상 아님)
+- Git 기준 — 03단계 시작 기준 커밋 `000bd6b`(02단계는 `7750eb9`)
+- 세션 재개 시 확인 — 실제 브랜치, 최신 커밋, 작업 트리, 원격 반영 상태. 03단계 결과물의 커밋과 Push 여부도 이 문서가 아닌 Git에서 확인
+- 누적 시간 — 02, 03단계 미측정으로 산정하지 않음(01단계 약 2시간)
 
-03단계에서는 Skills.sh와 `find-skills`로 외부 Skill 후보를 찾고,
-원본 저장소, 권한, 실행 코드, 의존성을 검토한다.
-후보 하나를 사용한 뒤 유지 또는 제거 여부를 결정한다.
+04단계에서는 Superpowers의 제공자와 버전을 확인하고, 승인 후 기능 브랜치를 만든다.
+입출고 API 계약, 최대 수량, 재고 저장 구조, 기존 `inventory.db` 반영 방법을 먼저 결정한다.
+이후 테스트를 먼저 작성하는 방식으로 재고 입출고 기능을 구현한다.
 
 > 최신 PLAN.md에서 현재 단계와 다음 행동을 확인해. 공통 지침과 해당 단계 기록을 읽고, 저장소가 있다면 Git 상태와 실제 파일을 대조해. 직접 확인할 수 없는 내용은 구분해 줘. 완료 항목, 미해결 문제, 다음 작업 범위를 간단히 보고하고 승인 전에는 파일이나 설정을 변경하지 마.
 
@@ -144,7 +150,7 @@ Test-Path -LiteralPath 'C:\Program Files\Git\bin\bash.exe' -PathType Leaf
 - `grill-with-docs`로 재고와 주문 규칙을 검토한다. 문서 작성 범위를 먼저 합의하고 Skill의 적용 범위, 업데이트 및 제거 방법도 확인한다.
 - OpenAI의 `code-change-verification`에서 검증 순서를 읽는다. 시간이 남으면 NVIDIA의 `nvidia-skill-finder`와 `rag-eval` 구조를 살펴본다. GPU 환경 구축은 생략한다.
 
-- [ ] 후보 하나를 직접 사용하고 유지·제거 여부를 근거와 함께 정했다.
+- [x] 후보 하나를 직접 사용하고 유지·제거 여부를 근거와 함께 정했다.
 
 ### 04. Superpowers 기반 개발
 
