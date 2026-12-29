@@ -6,8 +6,8 @@ AI Agent Workflow Lab · v1.1 · 확정 · 2026-12-28
 
 - 기간 1~2주 · 실습 20시간 + 예비 5시간 = 최대 25시간
 - 하루 최대 2시간 30분. 단계별 시간은 기록과 검토를 포함한 예상치다. 일찍 끝나면 다음 단계에 들어가도 된다.
-- 저장소 `ai-agent-workflow-lab` · 01. 개발 환경 구성 완료
-- 다음 학습 단계는 02. Agent Skills 기초다.
+- 저장소 `ai-agent-workflow-lab` · 02. Agent Skills 기초 완료
+- 다음 학습 단계는 03. Agent Skills 탐색 및 활용이다.
 
 ## 진행표
 
@@ -17,7 +17,7 @@ AI Agent Workflow Lab · v1.1 · 확정 · 2026-12-28
 |---|---|---:|---|---|---|
 | 00 | 프로젝트 관리 및 계획 | 산정 제외 | 진행 | — | PLAN.md |
 | 01 | 개발 환경 구성 | 2시간 | 완료 | 약 2시간 | 01_environment.md |
-| 02 | Agent Skills 기초 | 1.5시간 | 대기 | — | 02_agent_skills.md |
+| 02 | Agent Skills 기초 | 1.5시간 | 완료 | 미측정 | 02_agent_skills.md |
 | 03 | Agent Skills 탐색 및 활용 | 1.5시간 | 대기 | — | 03_skill_discovery.md |
 | 04 | Superpowers 기반 개발 | 2.5시간 | 대기 | — | 04_superpowers.md |
 | 05 | 디버깅 및 검증 | 1.5시간 | 대기 | — | 05_debugging.md |
@@ -30,25 +30,30 @@ AI Agent Workflow Lab · v1.1 · 확정 · 2026-12-28
 
 ### 다음 세션에 전달할 내용
 
-- 현재 단계 — 01. 개발 환경 구성 완료
-- 다음 단계 — 02. Agent Skills 기초
+- 현재 단계 — 02. Agent Skills 기초 완료
+- 다음 단계 — 03. Agent Skills 탐색 및 활용
 - 저장소 — ai-agent-workflow-lab
 - 현재 브랜치 — main
-- 학습 기록 — docs/01_environment.md
+- 학습 기록 — docs/01_environment.md, docs/02_agent_skills.md
 - 개발 환경 — Windows 11, PowerShell 7.7.1, Python 3.13.16, uv 0.14.0
 - 실행 환경 — FastAPI, Uvicorn, Pydantic, pytest, HTTPX2, Ruff
-- Agent 환경 — Codex CLI 0.172.0, Claude Code 2.1.330, Herdr TUI 0.9.5
-- 검증 결과 — Health API 정상, Ruff 통과, pytest 1 passed, 경고 없음
+- Agent 환경 — Codex CLI 0.180.0, Claude Code CLI 2.1.330, Claude Code VS Code 확장 2.1.358(02단계 구현에 사용), Herdr TUI 0.9.5
+- 구현 상태 — Health API, 상품 등록 및 단건 조회 API(SQLite)
+- 데이터베이스 — 실습용은 루트의 `inventory.db`(Git 제외), 테스트용은 테스트별 임시 DB
+- 검증 결과 — Ruff 통과, pytest 19 passed, Swagger UI 수동 검증 완료
 - 지침 관리 — AGENTS.md 공통 규칙과 CLAUDE.md 참조 구성 완료
 - 지침 검증 — 두 CLI의 새 세션에서 공통 규칙 인식 확인
 - 서버 포트 — 8002 사용
-- 미확인 사항 — Codex Plugin 조회 지연, 실제 작업 시 지침 준수 여부
+- 미확인 사항(01단계) — Codex Plugin 조회 지연 원인, 새로운 환경에서의 의존성 재현, Codex의 실제 작업 시 지침 준수 여부(Claude Code는 Plan 모드 구현 1회에서 확인)
+- 미확인 사항(02단계) — 암시적 호출의 Skill 사용 여부, 추가 리소스 실제 조회 여부
+- 알려진 제한 — 상품명에 단독 서로게이트 입력 시 422가 아닌 500 반환
 - 보류 사항 — Herdr Hook 신뢰 승인
-- Git 상태 — 최초 커밋(`c223ea1`) 및 GitHub 원격 저장소 Push 완료
-- 누적 시간 — 약 2시간
+- Git 기준 — 02단계 시작 기준 커밋 `7750eb9`. 최신 커밋, 작업 트리, 원격 반영 상태는 세션 재개 시 확인
+- 누적 시간 — 02단계 미측정으로 산정하지 않음(01단계 약 2시간)
 
-02단계에서는 기존 Skill의 SKILL.md 구조를 분석하고,
-Progressive Disclosure와 Skill 호출 방식을 실습한다.
+03단계에서는 Skills.sh와 `find-skills`로 외부 Skill 후보를 찾고,
+원본 저장소, 권한, 실행 코드, 의존성을 검토한다.
+후보 하나를 사용한 뒤 유지 또는 제거 여부를 결정한다.
 
 > 최신 PLAN.md에서 현재 단계와 다음 행동을 확인해. 공통 지침과 해당 단계 기록을 읽고, 저장소가 있다면 Git 상태와 실제 파일을 대조해. 직접 확인할 수 없는 내용은 구분해 줘. 완료 항목, 미해결 문제, 다음 작업 범위를 간단히 보고하고 승인 전에는 파일이나 설정을 변경하지 마.
 
@@ -128,7 +133,7 @@ Test-Path -LiteralPath 'C:\Program Files\Git\bin\bash.exe' -PathType Leaf
 - 같은 읽기 전용 작업을 명시적 호출과 일반 요청으로 시도한다. 호출 여부는 도구의 실행 표시나 기록으로 확인하며 근거가 없으면 미확인으로 남긴다.
 - 상품 등록과 조회를 구현한다. 없는 상품에 대한 응답도 테스트한다.
 
-- [ ] 일반 지침, Skill, 실행 도구의 역할을 구분하고 상품 등록·조회 테스트를 통과했다.
+- [x] 일반 지침, Skill, 실행 도구의 역할을 구분하고 상품 등록·조회 테스트를 통과했다.
 
 ### 03. Agent Skills 탐색 및 활용
 
