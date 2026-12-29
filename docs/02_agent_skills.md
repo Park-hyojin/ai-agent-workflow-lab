@@ -41,6 +41,26 @@ description: 프로젝트 검증 명령을 실행하고 결과를 보고한다. 
 name과 description은 Agent Skills 공통 규격의 필수 항목이다.
 description을 초기 Skill 목록에 포함하는지는 도구와 버전에 따라 다르며, 3장에서 비교한다.
 
+### 실습: 기존 SKILL.md 조회
+
+설치된 Skill에서 name, description, 본문을 구분하기 위해 `SKILL.md` 하나를 조회했다.
+
+```powershell
+$skill = Get-ChildItem -Path "$HOME\.codex\skills" `
+    -Recurse -Force -File -Filter "SKILL.md" |
+    Select-Object -First 1
+
+if ($skill) {
+    $skill.FullName
+    Get-Content -LiteralPath $skill.FullName -TotalCount 40
+} else {
+    Write-Output "SKILL.md를 찾지 못했습니다."
+}
+```
+
+- 결과: `create-statusline` Skill이 조회되었고 name, description, 본문을 구분했다.
+- 주의: 첫 번째 결과만 선택하므로 환경에 따라 다른 Skill이 조회될 수 있다.
+
 ### 추가 리소스
 
 | 폴더 | 용도 | 사용 방식 |
@@ -104,11 +124,34 @@ description에는 기능과 사용 시점을 구체적으로 작성한다.
 위 경로는 2026-12-29 공식 문서 기준이다.
 두 도구의 경로가 다르므로 한쪽에 설치한 Skill이 다른 도구에서 자동으로 인식된다고 가정하지 않는다.
 
-### 로컬 환경 확인 결과
+### 실습: 전역 및 프로젝트 경로 확인
 
-- Codex 내장 Skill은 `~/.codex/skills/.system/` 아래에 있다. 공식 문서에는 내장 Skill의 경로가 명시되어 있지 않다.
-- `~/.claude/skills/` 폴더는 있고 `~/.agents/skills/` 폴더는 없다.
-- 이 저장소에는 아직 프로젝트 Skill이 없다.
+프로젝트 루트에서 각 경로의 디렉터리 존재 여부를 확인했다.
+
+```powershell
+@(
+    "$HOME\.agents\skills"
+    "$HOME\.claude\skills"
+    "$PWD\.agents\skills"
+    "$PWD\.claude\skills"
+) | ForEach-Object {
+    [PSCustomObject]@{
+        Path   = $_
+        Exists = Test-Path -LiteralPath $_ -PathType Container
+    }
+}
+```
+
+| 구분 | Codex | Claude Code |
+|---|---|---|
+| 전역 | False | True |
+| 프로젝트 | False | False |
+
+이 결과는 디렉터리의 존재 여부만 나타낸다.
+디렉터리가 있어도 Skill을 실제로 호출할 수 있는지는 각 도구에서 별도로 확인해야 한다.
+
+Codex 내장 Skill은 위 경로가 아닌 `~/.codex/skills/.system/` 아래에 있다.
+공식 문서에는 내장 Skill의 경로가 명시되어 있지 않다.
 
 ## 5. 구성 요소별 역할
 
@@ -154,6 +197,20 @@ Skill은 절차를 제공하고, 실제 파일 수정이나 명령 실행은 Too
 Codex에 내장된 `create-statusline`을 분석했다.
 Codex CLI 하단에 정보를 표시하는 MCP 기반 상태 표시줄을 만드는 Skill이다.
 
+다음 명령으로 디렉터리 구조를 확인했다.
+`GetRelativePath`를 사용하므로 PowerShell 7에서 실행한다.
+
+```powershell
+$skillDir = "$HOME\.codex\skills\.system\create-statusline"
+
+Get-ChildItem -LiteralPath $skillDir -Recurse -File |
+    Select-Object @{Name="Path"; Expression={
+        [IO.Path]::GetRelativePath($skillDir, $_.FullName)
+    }}, Length
+```
+
+조회된 파일 5개의 역할은 다음과 같다.
+
 | 파일 | 역할 |
 |---|---|
 | SKILL.md | 구현 절차, UI 요소, 활성화 및 검증 방법 |
@@ -175,9 +232,31 @@ Codex CLI 하단에 정보를 표시하는 MCP 기반 상태 표시줄을 만드
 | 장점 | 사용할 Skill이 분명함 | Skill 이름을 몰라도 됨 |
 | 한계 | Skill 이름을 알아야 함 | 호출이 보장되지 않음 |
 
-### 실습 결과
+### 실습: 명시적 호출과 암시적 호출 비교
 
-같은 작업을 두 가지 방식으로 요청했다.
+Codex CLI에서 같은 작업을 두 가지 방식으로 요청했다.
+이전 대화의 영향을 줄이기 위해 각각 새로운 대화를 사용했다. 새 대화는 `/new`로 시작할 수 있다.
+
+공통 프롬프트
+
+```text
+Codex CLI 하단 상태 표시줄에 현재 모델과 토큰 사용량을
+표시하는 사용자 지정 상태 표시줄을 만들고 싶어.
+
+구현에 필요한 구성 요소와 작업 절차만 설명해 줘.
+
+설치, 파일 생성 및 수정, 설정 변경은 하지 마.
+```
+
+- 암시적 호출: 공통 프롬프트만 입력
+- 명시적 호출: 공통 프롬프트 앞에 `$create-statusline` 추가
+
+Skill 사용 여부는 다음 기준으로 판단한다.
+
+- 답변 내용만으로 Skill 사용 여부를 단정하지 않는다.
+- Skill 전달 정보, 도구 실행 표시, 파일 조회 기록 등을 확인한다.
+- 확인할 근거가 부족하면 미확인으로 기록한다.
+- Skill 본문 전달과 추가 리소스 조회를 구분한다.
 
 | 구분 | 응답 내용 | Skill 사용 확인 |
 |---|---|---|
@@ -191,12 +270,14 @@ Codex CLI 하단에 정보를 표시하는 MCP 기반 상태 표시줄을 만드
 
 ## 8. 상품 API 구현 실습
 
-### Plan 모드 활용
+### Claude Code 개발 과정
 
-02단계 구현에는 Claude Code VS Code 확장 프로그램(2.1.358)을 사용했으며, Plan 모드로 진행했다.
+02단계 구현에는 Claude Code VS Code 확장 프로그램(2.1.358)을 사용했으며, Plan 모드에서 계획을 수립했다.
 
 ```text
-계획 수립 → 검토 → 수정 요청 → 승인 → 구현 → 자동화 검증 → 수동 검증
+계획 수립 → 검토 및 수정 요청 → 수정된 계획 검토 → 구현 승인
+→ 구현 → 자동화 검증 → 사용자의 Swagger UI 수동 검증
+→ ZIP을 이용한 코드 및 문서 독립 검토 → 문서 수정 및 재검증
 ```
 
 계획 검토 과정에서 다음 기준을 추가했다.
@@ -204,6 +285,18 @@ Codex CLI 하단에 정보를 표시하는 MCP 기반 상태 표시줄을 만드
 - import 오류나 테스트 수집 오류는 기능 미구현에 따른 실패로 인정하지 않는다.
 - 서버 실행과 수동 검증은 사용자가 직접 수행한다.
 - `git diff`에 표시되지 않는 신규 파일은 내용을 별도로 검토한다.
+
+구현 승인 이후 도구의 실행 권한은 다음과 같이 처리했다.
+
+| 작업 | 처리 방식 |
+|---|---|
+| 초기 파일 변경 | 수동 승인 |
+| 이후 파일 편집 및 삭제 | 해당 세션에 한해 권한 허용 |
+| 터미널 명령 실행 | 별도로 권한 요청 |
+
+프로젝트의 승인 정책은 작업 범위를 정하고, 도구의 실행 권한은 실제 동작의 허용 여부를 정한다.
+둘은 별도로 관리되므로 도구에서 권한을 허용해도 승인된 작업 범위가 넓어지지 않는다.
+위 권한 설정은 02단계 구현 세션의 기록이며 다른 프로젝트에 권장하는 정책이 아니다.
 
 ### 구현 내용
 

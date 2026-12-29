@@ -8,7 +8,13 @@ Superpowers, Multi-Agent, Git Worktree를 실습합니다.
 
 현재는 상태 확인, 상품 등록, 상품 단건 조회 API가 구현되어 있으며, 재고·주문 기능은 단계별로 추가합니다.
 
-전체 학습 계획과 진행 상황은 [PLAN.md](PLAN.md)에서 확인할 수 있습니다.
+## 학습 문서
+
+| 문서 | 주제 |
+| --- | --- |
+| [PLAN.md](PLAN.md) | 전체 학습 계획 및 진행 상황 |
+| [01. 개발 환경 구성](docs/01_environment.md) | Python 개발 환경, 기본 API, AI Agent 공통 지침 |
+| [02. Agent Skills 기초](docs/02_agent_skills.md) | Skill 구조와 호출 방식, 상품 API 구현 |
 
 ## 기술 스택
 

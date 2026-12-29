@@ -175,9 +175,9 @@ Test-Path -LiteralPath 'C:\Program Files\Git\bin\bash.exe' -PathType Leaf
 - 준비된 환경에서 아래 검사를 실행한다. 자동 수정 옵션을 쓰지 않는다. `--locked`는 잠금 파일 갱신을 막지만 환경 동기화나 캐시 생성은 발생할 수 있다.
 
 ```powershell
-uv run --locked ruff format --check .
 uv run --locked ruff check .
-uv run --locked pytest -q
+uv run --locked ruff format --check .
+uv run --locked python -m pytest -q
 ```
 
 - 실패한 검사와 미실행 검사를 구분한다. 의도적인 테스트 실패와 정상 상태를 각각 확인한다. 검사 실패나 필수 검사 미실행 시 스크립트는 0 이외의 종료 코드를 반환한다. 잠금 파일이 오래됐다면 갱신하지 않고 보고한다.
