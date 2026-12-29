@@ -100,3 +100,13 @@ uv run --locked python -m pytest -q
 - 생성 및 변경한 파일
 - 실행한 검증 명령과 결과
 - 미해결 문제 및 확인하지 못한 사항
+
+## Agent skills
+
+### Issue tracker
+
+이슈와 명세는 `.scratch/` 아래의 로컬 Markdown 파일로 관리한다. `docs/agents/issue-tracker.md`를 참조한다.
+
+### Domain docs
+
+Single-context 구조를 사용한다. `docs/agents/domain.md`를 참조한다.
