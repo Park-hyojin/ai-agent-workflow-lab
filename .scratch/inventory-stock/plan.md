@@ -92,12 +92,12 @@ uv run --locked python -m pytest -q
 - 제공: `products.stock`, `STOCK_COLUMN_DEFINITION: str`, fixture `legacy_database`
 - 유지: `init_db() -> None`
 
-- [ ] **1. 기준 상태 확인**
+- [x] **1. 기준 상태 확인**
 
   개발 서버가 꺼져 있는지 확인하고 전체 검증을 실행한다.
   예상: Ruff 두 검사 통과, `19 passed`
 
-- [ ] **2. 테스트 작성**
+- [x] **2. 테스트 작성**
 
   `legacy_database`는 `isolated_database`에 의존한다. `stock`이 없는 기존 `CREATE TABLE`을 실행하고 `(1, "키보드")`, `(2, "마우스")`를 넣는다.
 
@@ -119,7 +119,7 @@ uv run --locked python -m pytest -q
           )
   ```
 
-- [ ] **3. RED 확인**
+- [x] **3. RED 확인**
 
   ```powershell
   uv run --locked python -m pytest tests/test_database.py -q
@@ -127,21 +127,21 @@ uv run --locked python -m pytest -q
 
   예상: `9 failed`. 모두 `sqlite3.OperationalError`이며 원인은 `stock` 컬럼이 없는 것이다(`no such column: stock`).
 
-- [ ] **4. 최소 구현**
+- [x] **4. 최소 구현**
 
   `STOCK_COLUMN_DEFINITION`에 명세 4장의 컬럼 정의를 두고 `CREATE`와 `ALTER`에서 함께 사용한다.
   `init_db()`는 `PRAGMA table_info(products)`에 `stock`이 없을 때만 `ALTER TABLE`을 실행한다.
 
-- [ ] **5. GREEN 확인**
+- [x] **5. GREEN 확인**
 
   3번 명령을 다시 실행한다. 예상: `9 passed`
 
-- [ ] **6. REFACTOR와 재검증**
+- [x] **6. REFACTOR와 재검증**
 
   컬럼 정의가 한 곳에만 있는지 확인하고 전체 검증을 실행한다.
   예상: Ruff 두 검사 통과, `28 passed`
 
-- [ ] **7. 기록, 보고, 중단**
+- [x] **7. 기록, 보고, 중단**
 
   진행 기록에 실제 결과를 적고 보고한 뒤 중단한다.
   커밋 제안: `feat: 재고 컬럼 추가 및 기존 DB 반영`
@@ -428,13 +428,14 @@ Superpowers 7.0.2의 원본과 비교했다.
 
 실제로 실행한 결과만 적는다. 실행하지 않은 항목은 `미실행`으로 둔다.
 
-- 시작 전 기준 커밋: 미기록 (사용자가 확인)
+- 시작 전 기준 커밋: `3dfd4e8` (사용자 제공)
+- Task 1 시작 전 기준 상태: Ruff 두 검사 통과, `19 passed`
 
 ### 단계별 상태
 
 | 단계 | 상태 | 실제 전체 검증 결과 | 사용자 커밋 |
 |---|---|---|---|
-| Task 1 | 대기 | 미실행 | — |
+| Task 1 | 완료, 사용자 검토 대기 | Ruff 두 검사 통과, `28 passed` | — |
 | Task 2 | 대기 | 미실행 | — |
 | Task 3 | 대기 | 미실행 | — |
 | Task 4 | 대기 | 미실행 | — |
@@ -447,7 +448,7 @@ Superpowers 7.0.2의 원본과 비교했다.
 
 | 주기 | RED 결과와 실제 원인 | GREEN 결과 | 확인 테스트 결과 |
 |---|---|---|---|
-| Task 1 | 미실행 | 미실행 | 해당 없음 |
+| Task 1 | `9 failed`. 모두 `sqlite3.OperationalError: no such column: stock` | `9 passed` | 해당 없음 |
 | Task 2 | 미실행 | 미실행 | 해당 없음 |
 | 3-1 | 미실행 | 미실행 | 미실행 |
 | 3-2 | 미실행 | 미실행 | 미실행 |
@@ -462,7 +463,9 @@ Superpowers 7.0.2의 원본과 비교했다.
 
 | 단계 | 내용 | 이유 | 승인 여부 |
 |---|---|---|---|
-| — | 없음 | — | — |
+| Task 1 | 오버플로 테스트의 중첩 `with`를 하나로 합침 | 첫 전체 검증에서 Ruff SIM117 위반 1건 발생. 종료 순서와 검증 조건은 같음 | 계획 내 사소한 판단 |
+| Task 1 | 거부 테스트의 기존 재고를 7로 설정 | 값이 기본값 0으로 바뀌는 오류도 구분하기 위함 | 계획 내 사소한 판단 |
+| Task 1 | `test-driven-development`를 기준 검증 직전에 호출 | 문서 조회와 함께 호출함. 테스트 작성은 기준 검증 이후 시작해 결과에 영향 없음 | 지시 순서와 다름, 사용자에게 보고 |
 
 ### 교차 검토 결과
 

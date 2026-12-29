@@ -15,3 +15,21 @@ def isolated_database(tmp_path, monkeypatch):
 def client(isolated_database):
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def legacy_database(isolated_database):
+    """stock 컬럼이 없는 이전 구조의 임시 DB를 만든다."""
+    with database.connect() as connection:
+        connection.execute(
+            """
+            CREATE TABLE products (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL
+            )
+            """
+        )
+        connection.executemany(
+            "INSERT INTO products (id, name) VALUES (?, ?)",
+            [(1, "키보드"), (2, "마우스")],
+        )
