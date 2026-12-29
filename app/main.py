@@ -1,6 +1,7 @@
+import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, NoReturn
 
 from fastapi import FastAPI, HTTPException, Path, status
 from pydantic import BaseModel, Field, StringConstraints
@@ -67,6 +68,20 @@ def get_product(product_id: ProductId) -> ProductResponse:
     return ProductResponse(id=row[0], name=row[1], stock=row[2])
 
 
+def raise_stock_update_error(
+    connection: sqlite3.Connection, product_id: int, conflict_detail: str
+) -> NoReturn:
+    """재고가 갱신되지 않은 원인을 상품 없음(404)과 재고 충돌(409)로 구분한다."""
+    product = connection.execute(
+        "SELECT 1 FROM products WHERE id = ?", (product_id,)
+    ).fetchone()
+    if product is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Product not found"
+        )
+    raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=conflict_detail)
+
+
 @app.post("/products/{product_id}/stock/receive")
 def receive_stock(product_id: ProductId, change: StockChange) -> ProductResponse:
     with connect() as connection:
@@ -83,14 +98,21 @@ def receive_stock(product_id: ProductId, change: StockChange) -> ProductResponse
             },
         ).fetchone()
         if row is None:
-            product = connection.execute(
-                "SELECT 1 FROM products WHERE id = ?", (product_id,)
-            ).fetchone()
-            if product is None:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND, detail="Product not found"
-                )
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT, detail="Stock limit exceeded"
-            )
+            raise_stock_update_error(connection, product_id, "Stock limit exceeded")
+    return ProductResponse(id=row[0], name=row[1], stock=row[2])
+
+
+@app.post("/products/{product_id}/stock/issue")
+def issue_stock(product_id: ProductId, change: StockChange) -> ProductResponse:
+    with connect() as connection:
+        row = connection.execute(
+            """
+            UPDATE products SET stock = stock - :quantity
+            WHERE id = :id AND stock >= :quantity
+            RETURNING id, name, stock
+            """,
+            {"id": product_id, "quantity": change.quantity},
+        ).fetchone()
+        if row is None:
+            raise_stock_update_error(connection, product_id, "Insufficient stock")
     return ProductResponse(id=row[0], name=row[1], stock=row[2])

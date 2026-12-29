@@ -166,3 +166,113 @@ def test_receive_stock_rejects_invalid_product_id(client, product, product_id):
     assert response.status_code == 422
     assert response.json()["detail"][0]["loc"] == ["path", "product_id"]
     assert get_stock(client, product["id"]) == 7
+
+
+def test_issue_stock_decreases_stock(client, product):
+    set_stock(product["id"], 10)
+    expected = {"id": product["id"], "name": "키보드", "stock": 7}
+
+    response = client.post(
+        f"/products/{product['id']}/stock/issue", json={"quantity": 3}
+    )
+
+    assert response.status_code == 200
+    assert response.json() == expected
+    assert client.get(f"/products/{product['id']}").json() == expected
+
+
+def test_issue_stock_can_empty_stock(client, product):
+    set_stock(product["id"], 10)
+
+    response = client.post(
+        f"/products/{product['id']}/stock/issue", json={"quantity": 10}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["stock"] == 0
+    assert get_stock(client, product["id"]) == 0
+
+
+@pytest.mark.parametrize(("quantity", "expected"), [(1, 999_999), (1_000_000, 0)])
+def test_issue_stock_accepts_quantity_boundary(client, product, quantity, expected):
+    set_stock(product["id"], 1_000_000)
+
+    response = client.post(
+        f"/products/{product['id']}/stock/issue", json={"quantity": quantity}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["stock"] == expected
+    assert get_stock(client, product["id"]) == expected
+
+
+def test_issue_stock_changes_only_requested_product(client, product):
+    other_response = client.post("/products", json={"name": "마우스"})
+    assert other_response.status_code == 201
+    other = other_response.json()
+    set_stock(product["id"], 10)
+    set_stock(other["id"], 10)
+
+    response = client.post(
+        f"/products/{product['id']}/stock/issue", json={"quantity": 3}
+    )
+
+    assert response.status_code == 200
+    assert get_stock(client, product["id"]) == 7
+    assert get_stock(client, other["id"]) == 10
+
+
+@pytest.mark.parametrize("payload", INVALID_PAYLOADS)
+def test_issue_stock_rejects_invalid_quantity(client, product, payload):
+    set_stock(product["id"], 7)
+
+    response = client.post(f"/products/{product['id']}/stock/issue", json=payload)
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "quantity"]
+    assert get_stock(client, product["id"]) == 7
+
+
+@pytest.mark.parametrize("product_id", INVALID_PRODUCT_IDS)
+def test_issue_stock_rejects_invalid_product_id(client, product, product_id):
+    set_stock(product["id"], 7)
+
+    response = client.post(f"/products/{product_id}/stock/issue", json={"quantity": 3})
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["path", "product_id"]
+    assert get_stock(client, product["id"]) == 7
+
+
+def test_issue_stock_rejects_exceeding_stock(client, product):
+    set_stock(product["id"], 10)
+
+    response = client.post(
+        f"/products/{product['id']}/stock/issue", json={"quantity": 11}
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Insufficient stock"}
+    assert get_stock(client, product["id"]) == 10
+
+
+def test_issue_stock_rejects_when_stock_is_zero(client, product):
+    response = client.post(
+        f"/products/{product['id']}/stock/issue", json={"quantity": 1}
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Insufficient stock"}
+    assert get_stock(client, product["id"]) == 0
+
+
+def test_issue_stock_product_not_found(client, product):
+    set_stock(product["id"], 7)
+
+    response = client.post(
+        f"/products/{product['id'] + 1}/stock/issue", json={"quantity": 3}
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Product not found"}
+    assert get_stock(client, product["id"]) == 7

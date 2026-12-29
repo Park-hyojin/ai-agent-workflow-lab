@@ -294,11 +294,11 @@ uv run --locked python -m pytest tests/test_stock.py -q
 
 ### 주기 4-1: 기본 출고
 
-- [ ] **RED:** `test_issue_stock_decreases_stock`
+- [x] **RED:** `test_issue_stock_decreases_stock`
   - 검증: 재고 10에서 3 출고 → 200, 본문 전체 일치, 조회 결과도 7
   - 예상: `1 failed`. 경로가 없어 `404 != 200`
-- [ ] **GREEN:** `UPDATE products SET stock = stock - :quantity WHERE id = :id RETURNING id, name, stock`을 사용한다. **재고 부족 조건만 아직 넣지 않으며 `WHERE id = :id`는 반드시 포함한다.** 예상: 해당 테스트 `1 passed`, 파일 전체 `24 passed`
-- [ ] **확인 테스트:** 추가 후 파일 전체 실행. 예상: `41 passed`
+- [x] **GREEN:** `UPDATE products SET stock = stock - :quantity WHERE id = :id RETURNING id, name, stock`을 사용한다. **재고 부족 조건만 아직 넣지 않으며 `WHERE id = :id`는 반드시 포함한다.** 예상: 해당 테스트 `1 passed`, 파일 전체 `24 passed`
+- [x] **확인 테스트:** 추가 후 파일 전체 실행. 예상: `41 passed`
   - `test_issue_stock_can_empty_stock`: 재고 10에서 10 출고 → 0
   - `test_issue_stock_accepts_quantity_boundary`: 재고 1,000,000에서 1 또는 1,000,000 출고 → 999,999 또는 0 (2건)
   - `test_issue_stock_changes_only_requested_product`: 두 상품 모두 재고 10일 때 다른 상품은 10 유지
@@ -307,24 +307,24 @@ uv run --locked python -m pytest tests/test_stock.py -q
 
 ### 주기 4-2: 재고 부족
 
-- [ ] **RED:** 다음 두 테스트
+- [x] **RED:** 다음 두 테스트
   - `test_issue_stock_rejects_exceeding_stock`: 재고 10에서 11 출고 → 409, 본문 `{"detail": "Insufficient stock"}`, 재고 10 유지
   - `test_issue_stock_rejects_when_stock_is_zero`: 새 상품에서 1 출고 → 409, 같은 본문, 재고 0 유지
   - 예상: `2 failed`. 재고 조건이 없어 `CHECK`의 `sqlite3.IntegrityError`
-- [ ] **GREEN:** `stock >= quantity` 조건을 추가하고 행이 없으면 409를 발생시킨다. 예상: 해당 테스트 `2 passed`, 파일 전체 `43 passed`
+- [x] **GREEN:** `stock >= quantity` 조건을 추가하고 행이 없으면 409를 발생시킨다. 예상: 해당 테스트 `2 passed`, 파일 전체 `43 passed`
 
 ### 주기 4-3: 없는 상품
 
-- [ ] **RED:** `test_issue_stock_product_not_found`
+- [x] **RED:** `test_issue_stock_product_not_found`
   - 검증: 기존 상품 재고를 7로 설정하고 `product["id"] + 1`로 요청 → 404, 본문 `{"detail": "Product not found"}`, 기존 상품 재고 7 유지
   - 예상: `1 failed`. 상품 없음을 구분하지 않아 `409 != 404`
-- [ ] **GREEN:** 상품 존재 여부로 404와 409를 구분한다. 예상: 해당 테스트 `1 passed`, 파일 전체 `44 passed`
-- [ ] **REFACTOR:** 입고와 출고에 중복된 오류 구분만 `raise_stock_update_error`로 추출한다. 두 `UPDATE` 문은 조건이 다르므로 합치지 않는다.
+- [x] **GREEN:** 상품 존재 여부로 404와 409를 구분한다. 예상: 해당 테스트 `1 passed`, 파일 전체 `44 passed`
+- [x] **REFACTOR:** 입고와 출고에 중복된 오류 구분만 `raise_stock_update_error`로 추출한다. 두 `UPDATE` 문은 조건이 다르므로 합치지 않는다.
 
 ### Task 4 완료
 
-- [ ] **전체 검증:** 예상: Ruff 두 검사 통과, `73 passed`
-- [ ] **기록, 보고, 중단:** 진행 기록에 실제 결과를 적고 보고한 뒤 중단한다.
+- [x] **전체 검증:** 예상: Ruff 두 검사 통과, `73 passed`
+- [x] **기록, 보고, 중단:** 진행 기록에 실제 결과를 적고 보고한 뒤 중단한다.
   커밋 제안: `feat: 상품 출고 API 구현`
 
 ---
@@ -432,6 +432,8 @@ Superpowers 7.0.2의 원본과 비교했다.
 - Task 1 시작 전 기준 상태: Ruff 두 검사 통과, `19 passed`
 - Task 2 시작 전 기준 상태: Ruff 두 검사 통과, `28 passed`
 - Task 3 시작 전 기준 상태: Ruff 두 검사 통과, `29 passed`
+- Task 4 시작 전 기준 상태: Ruff 두 검사 통과, `52 passed`
+- Task 4 리팩터링 전후: 모두 Ruff 두 검사 통과, `73 passed`
 
 ### 단계별 상태
 
@@ -439,8 +441,8 @@ Superpowers 7.0.2의 원본과 비교했다.
 |---|---|---|---|
 | Task 1 | 완료 | Ruff 두 검사 통과, `28 passed` | `abb0d12` |
 | Task 2 | 완료 | Ruff 두 검사 통과, `29 passed` | `de35dc4` |
-| Task 3 | 완료, 사용자 검토 대기 | Ruff 두 검사 통과, `52 passed` | — |
-| Task 4 | 대기 | 미실행 | — |
+| Task 3 | 완료 | Ruff 두 검사 통과, `52 passed` | `a40bf42` |
+| Task 4 | 완료, 사용자 검토 대기 | Ruff 두 검사 통과, `73 passed` | — |
 | Task 5 | 대기 | 미실행 | — |
 | 교차 검토 | 대기 | 미실행 | — |
 | 승인 단계 A | 승인 대기 | 미실행 | 해당 없음 |
@@ -457,9 +459,9 @@ Superpowers 7.0.2의 원본과 비교했다.
 | 3-3 | `1 failed`. 갱신된 행이 없을 때의 처리가 없어 `TypeError` | `1 passed`, 파일 전체 `18 passed` | 해당 없음 |
 | 3-4 | `1 failed`. 상한 조건이 없어 `CHECK`의 `sqlite3.IntegrityError` | `1 passed`, 파일 전체 `19 passed` | 1건 통과, 파일 전체 `20 passed` |
 | 3-5 | `2 failed, 1 passed`. `"0"`은 `404 != 422`, `2**63`은 `OverflowError`. `"abc"`는 처음부터 통과 | `3 passed`, 파일 전체 `23 passed` | 해당 없음 |
-| 4-1 | 미실행 | 미실행 | 미실행 |
-| 4-2 | 미실행 | 미실행 | 해당 없음 |
-| 4-3 | 미실행 | 미실행 | 해당 없음 |
+| 4-1 | `1 failed`. 경로가 없어 `404 != 200` | `1 passed`, 파일 전체 `24 passed` | 17건 모두 통과, 파일 전체 `41 passed` |
+| 4-2 | `2 failed`. 재고 조건이 없어 `CHECK`의 `sqlite3.IntegrityError` | `2 passed`, 파일 전체 `43 passed` | 해당 없음 |
+| 4-3 | `1 failed`. 상품 없음을 구분하지 않아 `409 != 404` | `1 passed`, 파일 전체 `44 passed` | 해당 없음 |
 
 ### 판단과 계획 변경
 
