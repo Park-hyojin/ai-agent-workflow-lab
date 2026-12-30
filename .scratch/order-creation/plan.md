@@ -2,7 +2,7 @@
 
 > **실행 방법:** `superpowers:executing-plans`의 Native 방식으로 Task를 하나씩 실행한다. Task마다 결과를 보고하고 중단한다.
 
-- **상태:** 계획 승인 완료, 구현 전
+- **상태:** 구현 진행 중
 - **작성일:** 2026-12-30
 - **설계 명세:** [spec.md](spec.md). 계획과 명세가 다르면 명세를 따르고 차이를 보고한다.
 - **목표:** 주문 기록과 재고 차감을 한 트랜잭션으로 처리하는 `POST /orders`를 제공한다.
@@ -129,7 +129,7 @@ Agent가 임의로 만드는 작업용 스크립트와 임시 자료, 별도 명
 uv run --locked python -m pytest tests/test_database.py -q
 ```
 
-- [ ] **1. 기준 상태 확인**
+- [x] **1. 기준 상태 확인**
 
   이 문서의 상태를 `구현 진행 중`으로 갱신한다.
   개발 서버가 꺼져 있는지 확인하고 전체 검증을 실행한다.
@@ -137,7 +137,7 @@ uv run --locked python -m pytest tests/test_database.py -q
 
 ### 주기 1-1: 외래 키 활성화
 
-- [ ] **2. RED:** `test_connect_enables_foreign_keys_on_every_connection` (1건)
+- [x] **2. RED:** `test_connect_enables_foreign_keys_on_every_connection` (1건)
   - 검증: 연결을 두 번 새로 열어 읽은 `PRAGMA foreign_keys`가 `[1, 1]`
   - 검출: 설정 누락, 첫 연결에만 적용
   - 예상: `1 failed`. SQLite 기본값 때문에 `[0, 0] != [1, 1]`
@@ -146,11 +146,11 @@ uv run --locked python -m pytest tests/test_database.py -q
   uv run --locked python -m pytest tests/test_database.py -q -k "foreign_keys"
   ```
 
-- [ ] **3. GREEN:** `connect()`에서 `yield` 전에 `PRAGMA foreign_keys = ON`을 실행한다. 예상: 해당 테스트 `1 passed`, 파일 전체 `10 passed`
+- [x] **3. GREEN:** `connect()`에서 `yield` 전에 `PRAGMA foreign_keys = ON`을 실행한다. 예상: 해당 테스트 `1 passed`, 파일 전체 `10 passed`
 
 ### 주기 1-2: 테이블, 제약, 기존 DB 반영
 
-- [ ] **4. RED:** 다음 11건
+- [x] **4. RED:** 다음 11건
 
   | 테스트 | 핵심 검증 | 검출하는 잘못된 구현 | 건수 |
   |---|---|---|---:|
@@ -170,12 +170,12 @@ uv run --locked python -m pytest tests/test_database.py -q
 
   예상: `11 failed`. 모두 `sqlite3.OperationalError: no such table: orders`
 
-- [ ] **5. GREEN:** `init_db()`의 `products` 처리 뒤에 [명세 4장](spec.md#4-저장-구조와-처리-순서)의 `CREATE TABLE`을 추가한다. 예상: 해당 테스트 `11 passed`, 파일 전체 `21 passed`
+- [x] **5. GREEN:** `init_db()`의 `products` 처리 뒤에 [명세 4장](spec.md#4-저장-구조와-처리-순서)의 `CREATE TABLE`을 추가한다. 예상: 해당 테스트 `11 passed`, 파일 전체 `21 passed`
 
 ### Task 1 완료
 
-- [ ] **6. REFACTOR와 전체 검증:** 실제 중복이 있을 때만 정리한다. 예상: Ruff 두 검사 통과, `130 passed`
-- [ ] **7. 기록, 보고, 중단:** 진행 기록에 실제 결과를 적고 보고한 뒤 중단한다.
+- [x] **6. REFACTOR와 전체 검증:** 실제 중복이 있을 때만 정리한다. 예상: Ruff 두 검사 통과, `130 passed`
+- [x] **7. 기록, 보고, 중단:** 진행 기록에 실제 결과를 적고 보고한 뒤 중단한다.
   커밋 제안: `feat: 주문 테이블 추가 및 외래 키 검사 활성화`
 
 ---
@@ -470,7 +470,8 @@ Superpowers 원본 절차와의 차이는 [재고 입출고 계획의 비교](..
 
 - 설계와 계획 승인: 2026-12-30 (사용자)
 - 계획 수립 시 기준 커밋: `ad2ae22` (사용자 제공)
-- Task 1 시작 전 기준 상태: 미실행
+- 구현 전 기준 커밋: `abe5ec2` (사용자 제공)
+- Task 1 시작 전 기준 상태: 개발 서버 종료 확인, Ruff 두 검사 통과, `118 passed`
 - 정상 구현 검증 커밋: 미확보
 - 디버깅 실습 기준 커밋: 미확보
 
@@ -478,7 +479,7 @@ Superpowers 원본 절차와의 차이는 [재고 입출고 계획의 비교](..
 
 | 단계 | 상태 | 실제 전체 검증 결과 | 사용자 커밋 |
 |---|---|---|---|
-| Task 1 | 대기 | 미실행 | — |
+| Task 1 | 완료 | Ruff 두 검사 통과, `130 passed` | — |
 | Task 2 | 대기 | 미실행 | — |
 | Task 3 | 대기 | 미실행 | — |
 | 교차 검토 | 대기 | 미실행 | — |
@@ -489,8 +490,8 @@ Superpowers 원본 절차와의 차이는 [재고 입출고 계획의 비교](..
 
 | 주기 | RED 결과와 실제 원인 | GREEN 결과 | 확인 테스트 결과 |
 |---|---|---|---|
-| 1-1 | 미실행 | 미실행 | 해당 없음 |
-| 1-2 | 미실행 | 미실행 | 해당 없음 |
+| 1-1 | `1 failed`. 외래 키 검사가 꺼져 있어 `[0, 0] != [1, 1]` | `1 passed`, 파일 전체 `10 passed` | 해당 없음 |
+| 1-2 | `11 failed`. 모두 `sqlite3.OperationalError: no such table: orders` | `11 passed`, 파일 전체 `21 passed` | 해당 없음 |
 | 2-1 | 미실행 | 미실행 | 미실행 |
 | 2-2 | 미실행 | 미실행 | 미실행 |
 | 2-3 | 미실행 | 미실행 | 미실행 |
@@ -499,4 +500,8 @@ Superpowers 원본 절차와의 차이는 [재고 입출고 계획의 비교](..
 
 ### 판단과 계획 변경
 
-아직 없음.
+| 단계 | 내용 | 이유 | 승인 여부 |
+|---|---|---|---|
+| Task 1 | `tests/test_database.py`에 fixture `new_database`와 `get_orders()` 추가 | 주문 테스트의 준비와 기록 확인이 반복됨. 기존 `product_id` fixture는 두 DB 구조로 실행되어 계획한 건수가 달라짐 | 계획 내 사소한 판단 |
+| Task 1 | 계획에 명령이 없는 서버 종료 확인에 포트와 프로세스 조회를 1회 실행 | 1번 절차에 필요한 읽기 전용 확인임 | 사용자에게 보고 |
+| Task 1 | 1-2의 RED 명령을 한 번 더 실행하고 출력에서 오류 줄만 집계 | 첫 출력이 잘려 11건의 실패 원인을 모두 확인할 수 없었음 | 사용자에게 보고 |

@@ -16,6 +16,8 @@ stock INTEGER NOT NULL DEFAULT 0
 def connect() -> Iterator[sqlite3.Connection]:
     # sqlite3 연결의 with 문은 트랜잭션만 처리하므로 closing으로 연결을 닫는다.
     with closing(sqlite3.connect(DATABASE_PATH)) as connection, connection:
+        # SQLite의 외래 키 검사는 연결마다 켜야 하며 트랜잭션 안에서는 바꿀 수 없다.
+        connection.execute("PRAGMA foreign_keys = ON")
         yield connection
 
 
@@ -35,3 +37,15 @@ def init_db() -> None:
             connection.execute(
                 f"ALTER TABLE products ADD COLUMN {STOCK_COLUMN_DEFINITION}"
             )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS orders (
+                id INTEGER PRIMARY KEY,
+                product_id INTEGER NOT NULL REFERENCES products (id),
+                quantity INTEGER NOT NULL
+                    CHECK (typeof(quantity) = 'integer' AND quantity >= 1),
+                status TEXT NOT NULL
+                    CHECK (status IN ('completed', 'cancelled'))
+            )
+            """
+        )
