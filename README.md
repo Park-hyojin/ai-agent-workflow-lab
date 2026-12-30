@@ -17,6 +17,7 @@ Superpowers, Multi-Agent, Git Worktree를 실습합니다.
 | [02. Agent Skills 기초](docs/02_agent_skills.md) | Skill 구조와 호출 방식, 상품 API 구현 |
 | [03. Agent Skills 탐색 및 활용](docs/03_skill_discovery.md) | 외부 Skill 검토와 설치, 재고·주문 업무 규칙 정의 |
 | [04. Superpowers 기반 개발](docs/04_superpowers.md) | 설계, 계획, TDD, 교차 검토 절차와 재고 입출고 구현 |
+| [05. 디버깅 및 검증](docs/05_debugging.md) | 주문 생성 구현, 근본 원인 추적과 완료 전 검증 |
 | [GLOSSARY.md](GLOSSARY.md) | 재고·주문 도메인 용어집 |
 
 ## 기술 스택
@@ -58,7 +59,8 @@ ai-agent-workflow-lab/
 │   ├── 01_environment.md        # 01단계 학습 기록
 │   ├── 02_agent_skills.md       # 02단계 학습 기록
 │   ├── 03_skill_discovery.md    # 03단계 학습 기록
-│   └── 04_superpowers.md        # 04단계 학습 기록
+│   ├── 04_superpowers.md        # 04단계 학습 기록
+│   └── 05_debugging.md          # 05단계 학습 기록
 ├── tests/
 │   ├── conftest.py       # 테스트 DB 격리 및 공통 fixture
 │   ├── test_database.py  # DB 제약 및 기존 DB 반영 테스트
