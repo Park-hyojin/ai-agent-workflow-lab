@@ -127,6 +127,11 @@ def test_openapi_order_success_and_validation_responses():
             },
         }
 
+    order_schema = app.openapi()["components"]["schemas"]["OrderCreateResponse"]
+    for field in ("id", "product_id", "quantity"):
+        assert order_schema["properties"][field]["type"] == "integer", field
+        assert field in order_schema["required"]
+
 
 def test_openapi_order_status_allows_only_completed():
     schema = app.openapi()["components"]["schemas"]["OrderCreateResponse"]

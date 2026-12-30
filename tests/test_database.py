@@ -126,12 +126,29 @@ def test_orders_rejects_unknown_product(new_database):
     assert get_orders() == []
 
 
+def test_orders_requires_product_id(new_database):
+    # 외래 키는 NULL을 거부하지 않으므로 NOT NULL 제약을 따로 확인한다.
+    with pytest.raises(
+        sqlite3.IntegrityError, match="NOT NULL constraint failed: orders.product_id"
+    ):
+        insert_order(None, 3, "completed")
+
+    assert get_orders() == []
+
+
 @pytest.mark.parametrize("quantity", [0, -1, 1.5])
 def test_orders_rejects_invalid_quantity(new_database, quantity):
     with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
         insert_order(1, quantity, "completed")
 
     assert get_orders() == []
+
+
+def test_orders_accepts_quantity_above_api_limit(new_database):
+    # 100만 상한은 API 정책이므로 DB 제약에는 포함하지 않는다.
+    insert_order(1, 1_000_001, "completed")
+
+    assert get_orders() == [(1, 1, 1_000_001, "completed")]
 
 
 def test_orders_rejects_unknown_status(new_database):

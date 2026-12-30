@@ -76,6 +76,9 @@ def test_create_order_records_order_and_decreases_stock(client, product):
         "quantity": 3,
         "status": "completed",
     }
+    # 3 == 3.0이므로 값 비교만으로는 실수 응답을 구분할 수 없다.
+    for field in ("id", "product_id", "quantity"):
+        assert type(response.json()[field]) is int, field
     assert get_stock(product["id"]) == 7
 
 
@@ -244,6 +247,7 @@ def test_create_order_rejects_unserializable_input(client, product, body, field)
 
     assert response.status_code == 422
     assert [error["loc"] for error in response.json()["detail"]] == [["body", field]]
+    assert "input" not in response.json()["detail"][0]
     assert get_stock(product["id"]) == 7
     assert get_orders() == []
 
