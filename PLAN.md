@@ -33,7 +33,7 @@ AI Agent Workflow Lab · v1.2 · 확정 · 2026-12-30
 - 현재 단계 — 04. Superpowers 기반 개발 완료
 - 다음 단계 — 05. 디버깅 및 검증
 - 저장소 — ai-agent-workflow-lab
-- 기준 브랜치 — main. 04단계 작업 브랜치는 `feat/inventory`이며 main에 병합하지 않음
+- 기준 브랜치 — main. 04단계 작업 브랜치 `feat/inventory`는 main에 병합한 뒤 로컬에서 삭제함
 - 학습 기록 — docs/01_environment.md, docs/02_agent_skills.md, docs/03_skill_discovery.md, docs/04_superpowers.md
 - 명세와 구현 기록 — `.scratch/inventory-stock/`의 spec.md, plan.md
 - 개발 환경 — Windows 11, PowerShell 7.7.1, Python 3.13.16, uv 0.14.0
@@ -59,11 +59,12 @@ AI Agent Workflow Lab · v1.2 · 확정 · 2026-12-30
 - 알려진 제한 — 입출고 중복 요청 방지 없음, `2^53`을 초과하는 정수의 JavaScript 정밀도, 깊은 중첩 입력의 환경별 차이. 전체 목록은 docs/04_superpowers.md 12장 참조
 - 보류 사항 — Herdr Hook 신뢰 승인, 대체 422 응답의 구조 검증 보강
 - Agent 운영 주의 — 04단계에서 Claude Code의 미승인 Python 실행과 프로젝트 외부 임시 파일 생성, Codex의 Git 금지 지침 위반이 있었음. 허용할 행동을 명시하고 코드 실행 전 승인 범위를 확인
-- Git 기준 — `feat/inventory`, 04단계 학습 기록 커밋 `02da577`(사용자 전달). 04단계 브랜치는 main의 `a7204b1`에서 생성
-- 세션 재개 시 확인 — 실제 브랜치, 최신 커밋, 작업 트리, 원격 반영 상태. `02da577` 이후의 커밋, main 병합, Push 여부도 이 문서가 아닌 사용자가 전달한 Git 조회 결과로 확인
+- Git 기준 — main의 `0a3562e`(04단계 문서 정비 및 병합 완료 기준 커밋). 04단계 학습 기록 작성 커밋은 `02da577`, 04단계 시작 커밋은 `a7204b1`
+- 완료된 Git 작업(04단계, 2026-12-30 사용자 확인) — `feat/inventory`의 main 병합, origin/main Push 및 동기화, 로컬 `feat/inventory` 브랜치 삭제. 확인 당시 미커밋 변경 없음
+- 세션 재개 시 확인 — 현재 브랜치, 최신 커밋, 미커밋 변경, main과 origin/main의 차이. `0a3562e` 이후의 커밋과 Push 여부는 이 문서가 아닌 사용자가 전달한 Git 조회 결과로 확인
 - 누적 시간 — 02~04단계 미측정으로 산정하지 않음(01단계 약 2시간)
 
-05단계를 시작할 때 사용자가 전달한 결과로 실제 Git 상태를 다시 확인하고, `feat/inventory`의 병합 여부와 작업 브랜치를 먼저 정한다.
+05단계를 시작할 때 사용자가 전달한 결과로 실제 Git 상태를 다시 확인하고, 승인 후 사용자가 main에서 새 작업 브랜치를 만든다.
 주문 생성 API의 계약을 결정한 뒤 재고 차감을 구현하고 정상 동작을 검증한다.
 이후 별도 실습 브랜치에 오류를 넣고 새 세션에서 `systematic-debugging`으로 원인을 찾는다.
 
