@@ -19,6 +19,11 @@ STOCK_LIMIT_EXCEEDED = (
     "Stock limit exceeded",
 )
 INSUFFICIENT_STOCK = ("409", "출고 수량이 현재 재고를 초과함", "Insufficient stock")
+ORDER_INSUFFICIENT_STOCK = (
+    "409",
+    "주문 수량이 현재 재고를 초과함",
+    "Insufficient stock",
+)
 
 
 def get_responses(method, path):
@@ -33,6 +38,7 @@ def get_responses(method, path):
         ("get", "/products/{product_id}", {"200", "404", "422"}),
         ("post", RECEIVE_PATH, {"200", "400", "404", "409", "422"}),
         ("post", ISSUE_PATH, {"200", "400", "404", "409", "422"}),
+        ("post", "/orders", {"201", "400", "404", "409", "422"}),
     ],
 )
 def test_openapi_status_codes(method, path, expected):
@@ -50,6 +56,9 @@ def test_openapi_status_codes(method, path, expected):
         ("post", ISSUE_PATH, BODY_PARSE_ERROR),
         ("post", ISSUE_PATH, PRODUCT_NOT_FOUND),
         ("post", ISSUE_PATH, INSUFFICIENT_STOCK),
+        ("post", "/orders", BODY_PARSE_ERROR),
+        ("post", "/orders", PRODUCT_NOT_FOUND),
+        ("post", "/orders", ORDER_INSUFFICIENT_STOCK),
     ],
 )
 def test_openapi_error_response(method, path, error):
@@ -100,6 +109,37 @@ def test_openapi_keeps_success_and_validation_responses(method, path, success):
                 }
             },
         }
+
+
+def test_openapi_order_success_and_validation_responses():
+    responses = get_responses("post", "/orders")
+
+    for status_code, description, schema in [
+        ("201", "Successful Response", "OrderCreateResponse"),
+        ("422", "Validation Error", "HTTPValidationError"),
+    ]:
+        assert responses[status_code] == {
+            "description": description,
+            "content": {
+                "application/json": {
+                    "schema": {"$ref": f"#/components/schemas/{schema}"}
+                }
+            },
+        }
+
+
+def test_openapi_order_status_allows_only_completed():
+    schema = app.openapi()["components"]["schemas"]["OrderCreateResponse"]
+    order_status = schema["properties"]["status"]
+
+    # 허용 값이 하나일 때 const와 enum 중 어느 형식으로 표시되어도 비교한다.
+    if "const" in order_status:
+        allowed = [order_status["const"]]
+    else:
+        allowed = order_status.get("enum")
+
+    assert allowed == ["completed"], order_status
+    assert "status" in schema["required"]
 
 
 def test_create_product_body_parse_error_matches_documented_detail(client):

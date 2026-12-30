@@ -199,7 +199,17 @@ def issue_stock(product_id: ProductId, change: StockChange) -> ProductResponse:
     return ProductResponse(id=row[0], name=row[1], stock=row[2])
 
 
-@app.post("/orders", status_code=status.HTTP_201_CREATED)
+@app.post(
+    "/orders",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        status.HTTP_400_BAD_REQUEST: BODY_PARSE_ERROR,
+        status.HTTP_404_NOT_FOUND: PRODUCT_NOT_FOUND,
+        status.HTTP_409_CONFLICT: error_response(
+            "주문 수량이 현재 재고를 초과함", "Insufficient stock"
+        ),
+    },
+)
 def create_order(order: OrderCreate) -> OrderCreateResponse:
     # 재고 차감과 주문 저장은 한 트랜잭션이므로 도중에 실패하면 함께 롤백된다.
     with connect() as connection:
