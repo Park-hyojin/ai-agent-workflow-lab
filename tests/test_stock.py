@@ -126,14 +126,17 @@ def test_receive_stock_changes_only_requested_product(client, product):
     other_response = client.post("/products", json={"name": "마우스"})
     assert other_response.status_code == 201
     other = other_response.json()
+    set_stock(product["id"], 3)
+    set_stock(other["id"], 20)
 
     response = client.post(
-        f"/products/{product['id']}/stock/receive", json={"quantity": 10}
+        f"/products/{other['id']}/stock/receive", json={"quantity": 10}
     )
 
     assert response.status_code == 200
-    assert get_stock(client, product["id"]) == 10
-    assert get_stock(client, other["id"]) == 0
+    assert response.json() == {"id": other["id"], "name": "마우스", "stock": 30}
+    assert get_stock(client, product["id"]) == 3
+    assert get_stock(client, other["id"]) == 30
 
 
 def test_receive_stock_persists_after_restart():
@@ -271,16 +274,15 @@ def test_issue_stock_changes_only_requested_product(client, product):
     other_response = client.post("/products", json={"name": "마우스"})
     assert other_response.status_code == 201
     other = other_response.json()
-    set_stock(product["id"], 10)
+    set_stock(product["id"], 20)
     set_stock(other["id"], 10)
 
-    response = client.post(
-        f"/products/{product['id']}/stock/issue", json={"quantity": 3}
-    )
+    response = client.post(f"/products/{other['id']}/stock/issue", json={"quantity": 3})
 
     assert response.status_code == 200
-    assert get_stock(client, product["id"]) == 7
-    assert get_stock(client, other["id"]) == 10
+    assert response.json() == {"id": other["id"], "name": "마우스", "stock": 7}
+    assert get_stock(client, product["id"]) == 20
+    assert get_stock(client, other["id"]) == 7
 
 
 @pytest.mark.parametrize("payload", INVALID_PAYLOADS)

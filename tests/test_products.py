@@ -52,6 +52,20 @@ def test_get_product_returns_requested_product(client):
     assert client.get(f"/products/{second['id']}").json() == second
 
 
+def test_get_product_accepts_max_id(client):
+    max_id = 2**63 - 1
+    with database.connect() as connection:
+        connection.execute(
+            "INSERT INTO products (id, name, stock) VALUES (?, ?, ?)",
+            (max_id, "키보드", 7),
+        )
+
+    response = client.get(f"/products/{max_id}")
+
+    assert response.status_code == 200
+    assert response.json() == {"id": max_id, "name": "키보드", "stock": 7}
+
+
 def test_create_product_strips_name(client):
     response = client.post("/products", json={"name": "  무선 키보드  "})
 
