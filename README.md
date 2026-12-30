@@ -6,7 +6,7 @@ AI 코딩 에이전트를 활용한 개발 방법론을 실습하고,
 재고·주문 관리 API를 점진적으로 개발하면서 Agent Skills,
 Superpowers, Multi-Agent, Git Worktree를 실습합니다.
 
-현재는 상태 확인, 상품 등록, 상품 단건 조회, 재고 입출고 API가 구현되어 있으며, 주문 기능은 단계별로 추가합니다.
+현재는 상태 확인, 상품 등록, 상품 단건 조회, 재고 입출고, 주문 생성 API가 구현되어 있으며, 주문 조회와 취소는 단계별로 추가합니다.
 
 ## 학습 문서
 
@@ -46,7 +46,8 @@ ai-agent-workflow-lab/
 │       ├── LICENSE-mattpocock.txt
 │       └── LICENSE-vercel.txt
 ├── .scratch/
-│   └── inventory-stock/  # 재고 입출고 명세(spec.md)와 구현 계획(plan.md)
+│   ├── inventory-stock/  # 재고 입출고 명세(spec.md)와 구현 계획(plan.md)
+│   └── order-creation/   # 주문 생성 명세(spec.md)와 구현 계획(plan.md)
 ├── app/
 │   ├── database.py       # SQLite 연결, 테이블 생성 및 기존 DB 반영
 │   └── main.py           # FastAPI 애플리케이션
@@ -63,6 +64,7 @@ ai-agent-workflow-lab/
 │   ├── test_database.py  # DB 제약 및 기존 DB 반영 테스트
 │   ├── test_health.py    # 상태 확인 API 테스트
 │   ├── test_openapi.py   # OpenAPI 응답 명세 테스트
+│   ├── test_orders.py    # 주문 생성 API 및 원자성 테스트
 │   ├── test_products.py  # 상품 API 테스트
 │   └── test_stock.py     # 재고 입출고 API 테스트
 ├── .gitignore
@@ -104,11 +106,14 @@ uv sync --locked
 
 ### 실행 전 확인: 기존 데이터베이스
 
-재고 기능 추가 전에 만든 `inventory.db`가 있으면 재고 기능이 포함된 버전을 처음 실행하기 전에 서버를 종료하고 `inventory.db`를 백업하는 것을 권장합니다.
+재고 또는 주문 기능 추가 전에 만든 `inventory.db`가 있으면 새 버전을 처음 실행하기 전에 서버를 종료하고 `inventory.db`를 백업하는 것을 권장합니다.
+이전 백업을 덮어쓰지 않도록 새로운 파일 이름을 사용합니다.
 `--reload`로 실행 중인 서버는 코드가 바뀌면 자동으로 다시 시작되므로 코드를 갱신하기 전에 종료합니다.
 
-서버를 시작하면 `products` 테이블에 `stock` 컬럼이 자동으로 추가됩니다.
-기존 상품의 `id`와 `name`은 유지되고 재고는 0으로 시작합니다. 이미 `stock` 컬럼이 있으면 변경하지 않습니다.
+서버를 시작하면 없는 구조만 자동으로 추가되고 기존 데이터는 유지됩니다.
+
+- **`products.stock` 컬럼이 없는 경우:** 컬럼을 추가합니다. 기존 상품의 재고는 0으로 시작합니다.
+- **`orders` 테이블이 없는 경우:** 빈 테이블을 생성합니다.
 
 ### 실행
 
@@ -135,6 +140,7 @@ uv run --locked uvicorn app.main:app --reload --port 8002
 | GET | `/products/{product_id}` | 상품 단건 조회 | 200 | 404, 422 |
 | POST | `/products/{product_id}/stock/receive` | 입고 | 200 | 400, 404, 409, 422 |
 | POST | `/products/{product_id}/stock/issue` | 출고 | 200 | 400, 404, 409, 422 |
+| POST | `/orders` | 주문 생성 및 재고 차감 | 201 | 400, 404, 409, 422 |
 
 상품 등록 요청의 `name`은 앞뒤 공백을 제거한 후 1~100자여야 합니다.
 상품 등록, 조회, 입출고 응답은 `id`, `name`, `stock`을 반환합니다.
@@ -157,18 +163,41 @@ uv run --locked uvicorn app.main:app --reload --port 8002
 `quantity`는 1~1,000,000의 정수여야 합니다. 상한은 실습용 정책이며 실제 업무 기준이 아닙니다.
 `"10"`, `10.0`, `true`처럼 정수 형식이 아닌 값은 변환하지 않고 거부합니다.
 
+### 주문 생성
+
+주문 하나에는 상품 한 종류와 수량을 담습니다.
+
+```json
+{"product_id": 1, "quantity": 3}
+```
+
+주문을 기록하고 재고를 즉시 차감하므로 별도로 출고하지 않습니다.
+
+```json
+{"id": 1, "product_id": 1, "quantity": 3, "status": "completed"}
+```
+
+- `product_id`는 1~`2^63-1`의 정수여야 합니다. `quantity`의 범위는 입출고와 같으며, 두 값 모두 정수 형식이 아니면 거부합니다.
+- 생성된 주문의 `status`는 항상 `completed`입니다. 요청에 `status`를 포함해도 무시합니다.
+- 남은 재고는 상품 조회 API로 확인합니다. 저장된 주문을 조회하는 API는 아직 없습니다.
+
 ### 오류 응답
 
 | 상태 코드 | 발생 조건 | `detail` |
 | --- | --- | --- |
 | 400 | 요청 본문의 정수가 Python의 정수 변환 제한(기본 4,300자리)을 초과함 | `There was an error parsing the body` |
 | 404 | 상품이 없음 | `Product not found` |
-| 409 | 출고 수량이 현재 재고를 초과함 | `Insufficient stock` |
+| 409 | 출고 또는 주문 수량이 현재 재고를 초과함 | `Insufficient stock` |
 | 409 | 입고 후 재고가 SQLite 정수 최댓값(`2^63-1`)을 초과함 | `Stock limit exceeded` |
 | 422 | JSON 구문 오류이거나, 요청 본문 또는 상품 ID가 검증 규칙에 맞지 않음 | 검증 오류 목록 |
 
-거부된 입출고 요청은 재고를 변경하지 않습니다.
-입출고 요청에는 중복 방지가 없어 같은 요청을 다시 보내면 다시 반영됩니다.
+위 오류로 거부된 입출고와 주문 요청은 재고를 변경하지 않으며, 거부된 주문은 기록하지 않습니다.
+
+### 데이터 반영과 재시도
+
+- **DB 원자성:** 주문 기록과 재고 차감은 함께 반영되거나 함께 롤백됩니다.
+- **응답 전달:** 처리 결과가 클라이언트에 전달되는 것까지는 보장하지 않습니다. 500 응답이나 연결 종료만으로는 요청이 반영됐는지 알 수 없습니다.
+- **재시도:** 입출고와 주문에는 중복 방지가 없습니다. 같은 요청을 다시 보내면 재고 변경과 주문 기록이 중복될 수 있으므로, 재시도하기 전에 상품 조회 API로 재고를 확인합니다. 다른 요청도 재고를 바꿀 수 있어 재고만으로 반영 여부를 확정할 수는 없습니다.
 
 ## 테스트 및 코드 품질 검사
 

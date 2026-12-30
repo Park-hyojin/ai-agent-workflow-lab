@@ -329,7 +329,7 @@ uv run --locked python -m pytest tests/test_orders.py -q
 **인터페이스**
 - 사용: `create_order`, `OrderCreateResponse`, `error_response()`, `BODY_PARSE_ERROR`, `PRODUCT_NOT_FOUND`
 
-- [ ] **1. 테스트 작성:** 기존 기대값은 유지하고 6건을 추가한다.
+- [x] **1. 테스트 작성:** 기존 기대값은 유지하고 6건을 추가한다.
 
   | 테스트 | 핵심 검증 | 구분 | 검출하는 잘못된 구현 | 건수 |
   |---|---|---|---|---:|
@@ -341,7 +341,7 @@ uv run --locked python -m pytest tests/test_orders.py -q
   - 409 설명은 `주문 수량이 현재 재고를 초과함`이다.
   - 상태 테스트는 `const`와 `enum` 중 어느 형식이든 허용 값을 꺼내 비교한다. 실제 표시 형식은 미리 가정하지 않는다.
 
-- [ ] **2. RED 확인**
+- [x] **2. RED 확인**
 
   ```powershell
   uv run --locked python -m pytest tests/test_openapi.py -q
@@ -349,14 +349,14 @@ uv run --locked python -m pytest tests/test_orders.py -q
 
   예상: `4 failed, 21 passed`. 실패 4건은 모두 `responses` 선언이 없기 때문이다.
 
-- [ ] **3. GREEN:** `/orders`의 `responses`에 400, 404, 409를 선언하고 기존 `BODY_PARSE_ERROR`와 `PRODUCT_NOT_FOUND`를 재사용한다. 예상: 2번 명령에서 `25 passed`
-- [ ] **4. `README.md` 수정**
+- [x] **3. GREEN:** `/orders`의 `responses`에 400, 404, 409를 선언하고 기존 `BODY_PARSE_ERROR`와 `PRODUCT_NOT_FOUND`를 재사용한다. 예상: 2번 명령에서 `25 passed`
+- [x] **4. `README.md` 수정**
   - 구현 상태, API 표, 요청과 응답 예시, 오류 조건
   - 거부와 롤백 시 데이터 유지, 500이나 연결 종료 후 재시도의 중복 위험
   - `orders` 자동 생성과 최초 실행 전 백업 안내
   - 프로젝트 구조에 `tests/test_orders.py`, `.scratch/order-creation/` 추가
-- [ ] **5. 전체 검증과 자체 검토:** README, 명세, 코드를 대조한다. 예상: Ruff 두 검사 통과, `176 passed`
-- [ ] **6. 기록, 보고, 중단:** 커밋을 둘로 나눌 것을 제안한다.
+- [x] **5. 전체 검증과 자체 검토:** README, 명세, 코드를 대조한다. 예상: Ruff 두 검사 통과, `176 passed`
+- [x] **6. 기록, 보고, 중단:** 커밋을 둘로 나눌 것을 제안한다.
   - `app/main.py`, `tests/test_openapi.py`: `docs(api): 주문 생성 오류 응답을 OpenAPI에 추가`
   - `README.md`, `plan.md`: `docs: 주문 생성 API 문서화`
 
@@ -473,6 +473,7 @@ Superpowers 원본 절차와의 차이는 [재고 입출고 계획의 비교](..
 - 구현 전 기준 커밋: `abe5ec2` (사용자 제공)
 - Task 1 시작 전 기준 상태: 개발 서버 종료 확인, Ruff 두 검사 통과, `118 passed`
 - Task 2 시작 전 기준 상태: Ruff 두 검사 통과, `130 passed`
+- Task 3 시작 전 기준 상태: Ruff 두 검사 통과, `170 passed`
 - 정상 구현 검증 커밋: 미확보
 - 디버깅 실습 기준 커밋: 미확보
 
@@ -481,8 +482,8 @@ Superpowers 원본 절차와의 차이는 [재고 입출고 계획의 비교](..
 | 단계 | 상태 | 실제 전체 검증 결과 | 사용자 커밋 |
 |---|---|---|---|
 | Task 1 | 완료 | Ruff 두 검사 통과, `130 passed` | `e31def4` |
-| Task 2 | 완료 | Ruff 두 검사 통과, `170 passed` | 대기 |
-| Task 3 | 대기 | 미실행 | — |
+| Task 2 | 완료 | Ruff 두 검사 통과, `170 passed` | `e413db6` |
+| Task 3 | 완료 | Ruff 두 검사 통과, `176 passed` | 대기 |
 | 교차 검토 | 대기 | 미실행 | — |
 | 승인 단계 A | 대기 (별도 승인 필요) | 해당 없음 | — |
 | 실습 기준 확정 | 대기 | 해당 없음 | — |
@@ -498,7 +499,7 @@ Superpowers 원본 절차와의 차이는 [재고 입출고 계획의 비교](..
 | 2-2 상품 ID | `6 failed, 3 passed`. `"1"`, `1.0`, `true`는 201 반환. `0`, `-1`은 외래 키 위반. `2**63`은 `OverflowError` | 위 행과 같음 | 5건 처음부터 통과, 파일 전체 `34 passed` |
 | 2-3 | 4건을 나눠 실행해 모두 실패. 재고 초과 2건과 기존 주문 보존 1건은 `products`의 `CHECK` 위반, 없는 상품 1건은 외래 키 위반 | `4 passed`, 파일 전체 `38 passed` | 1건 처음부터 통과, 파일 전체 `39 passed` |
 | 2-4 | 해당 없음 | 해당 없음 | 1건 처음부터 통과, 파일 전체 `40 passed` |
-| Task 3 | 미실행 | 미실행 | 미실행 |
+| Task 3 | `4 failed, 21 passed`. `responses` 선언이 없어 `/orders`에 400, 404, 409가 표시되지 않음 | 파일 전체 `25 passed` | 2건 처음부터 통과. `status`는 `const: "completed"`로 표시되며 `enum`은 없음 |
 
 ### 판단과 계획 변경
 
@@ -509,3 +510,4 @@ Superpowers 원본 절차와의 차이는 [재고 입출고 계획의 비교](..
 | Task 1 | 1-2의 RED 명령을 한 번 더 실행하고 출력에서 오류 줄만 집계 | 첫 출력이 잘려 11건의 실패 원인을 모두 확인할 수 없었음 | 사용자에게 보고 |
 | Task 2 | 2-2와 2-3의 RED를 `-k` 조건으로 나눠 실행 | 예외 출력이 길어 잘리면 실패 원인을 모두 확인할 수 없음 | 계획 내 사소한 판단 |
 | Task 2 | 2-4 이후 `ruff format --check`가 `app/main.py`의 줄바꿈 1곳에서 실패하여 직접 수정하고 전체 검증을 재실행 | 한 줄에 들어가는 함수 호출을 여러 줄로 작성함. 동작 변경 없음 | 계획 내 사소한 판단 |
+| Task 3 | 상태 테스트에 정확한 형식을 비교하는 줄을 임시로 추가해 `25 passed`를 확인한 뒤 제거 | 유연한 비교는 통과해도 실제 표시 형식이 출력되지 않음 | 사용자에게 보고 |
