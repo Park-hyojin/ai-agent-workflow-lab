@@ -33,7 +33,7 @@ AI Agent Workflow Lab · v1.2 · 확정 · 2026-12-30
 - 현재 단계 — 05. 디버깅 및 검증 실습 완료. 두 번째 완료 조건은 이해 평가를 생략해 미체크
 - 다음 단계 — 06. Custom Skills 제작
 - 저장소 — ai-agent-workflow-lab
-- 기준 브랜치 — main. 05단계 작업 브랜치 `feat/order`는 아직 main에 병합하지 않음
+- 기준 브랜치 — main. 05단계 작업 브랜치 `feat/order`는 main에 병합한 뒤 로컬에서 삭제함
 - 학습 기록 — docs/01_environment.md, docs/02_agent_skills.md, docs/03_skill_discovery.md, docs/04_superpowers.md, docs/05_debugging.md
 - 명세와 구현 기록 — `.scratch/inventory-stock/`과 `.scratch/order-creation/`의 spec.md, plan.md
 - 개발 환경 — Windows 11, PowerShell 7.7.1, Python 3.13.16, uv 0.14.0
@@ -61,14 +61,13 @@ AI Agent Workflow Lab · v1.2 · 확정 · 2026-12-30
 - 알려진 제한 — 입출고와 주문의 중복 요청 방지 없음, `2^53`을 초과하는 정수의 JavaScript 정밀도, 깊은 중첩 입력의 환경별 차이. 전체 목록은 docs/04_superpowers.md 12장과 `.scratch/order-creation/spec.md` 9장 참조
 - 보류 사항 — Herdr Hook 신뢰 승인, 대체 422 응답의 구조 검증 보강, 주문 후 입출고를 포함한 통합 흐름 검증(08단계에서 재검토)
 - Agent 운영 주의 — 04단계에서 Claude Code의 미승인 Python 실행과 프로젝트 외부 임시 파일 생성, Codex의 Git 금지 지침 위반이 있었음. 허용할 행동을 명시하고 코드 실행 전 승인 범위를 확인
-- Git 기준(05단계) — 정상 구현 검증 커밋 `a653a66`, 디버깅 실습 기준 커밋 `7c370db`. 두 커밋 사이에 구현, 테스트, 의존성 변경 없음(사용자 확인)
-- Git 상태(05단계 기록 작성 전, 2026-12-30 사용자 확인) — `feat/order`의 HEAD `7c370db`, 작업 트리 깨끗함, 실습 브랜치 `practice/debugging` 삭제 완료. main 병합과 Push는 미진행
+- Git 기준(05단계) — main의 `3f8ef87`(05단계 병합 완료 기준 커밋). 정상 구현 검증 커밋은 `a653a66`, 디버깅 실습 기준 커밋은 `7c370db`이며 두 커밋 사이에 구현, 테스트, 의존성 변경 없음(사용자 확인)
+- 완료된 Git 작업(05단계, 2026-12-30 사용자 확인) — `feat/order`의 main 병합, origin/main Push 및 동기화, 로컬 `practice/debugging`과 `feat/order` 브랜치 삭제. 확인 당시 미커밋 변경 없음
 - Git 기준(04단계) — main의 `0a3562e`(04단계 문서 정비 및 병합 완료 기준 커밋). 04단계 학습 기록 작성 커밋은 `02da577`, 04단계 시작 커밋은 `a7204b1`
 - 완료된 Git 작업(04단계, 2026-12-30 사용자 확인) — `feat/inventory`의 main 병합, origin/main Push 및 동기화, 로컬 `feat/inventory` 브랜치 삭제. 확인 당시 미커밋 변경 없음
-- 세션 재개 시 확인 — 현재 브랜치, 최신 커밋, 미커밋 변경, `feat/order`의 main 병합 여부, main과 origin/main의 차이. `7c370db` 이후의 커밋과 Push 여부는 이 문서가 아닌 사용자가 전달한 Git 조회 결과로 확인
+- 세션 재개 시 확인 — 현재 브랜치, 최신 커밋, 미커밋 변경, main과 origin/main의 차이. `3f8ef87` 이후의 커밋과 Push 여부는 이 문서가 아닌 사용자가 전달한 Git 조회 결과로 확인
 - 누적 시간 — 02~05단계 미측정으로 산정하지 않음(01단계 약 2시간)
 
-먼저 05단계 문서의 커밋, `feat/order`의 main 병합, Push 여부를 각각 결정하고 승인된 작업만 사용자가 실행한다.
 06단계를 시작할 때 사용자가 전달한 결과로 실제 Git 상태를 다시 확인하고, 승인 후 사용자가 main에서 새 작업 브랜치를 만든다.
 05단계에서 반복한 검증 명령과 결과 보고 방식을 바탕으로 `project-verification`의 호출 조건과 범위를 정한 뒤 제작한다.
 
