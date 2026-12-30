@@ -1,7 +1,7 @@
 import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated, Any, NoReturn
+from typing import Annotated, Any, Literal, NoReturn
 
 from fastapi import FastAPI, HTTPException, Path, Request, status
 from fastapi.encoders import jsonable_encoder
@@ -13,8 +13,8 @@ from pydantic import BaseModel, Field, StringConstraints
 from app.database import connect, init_db
 
 SQLITE_MAX_INTEGER = 2**63 - 1
-# 입출고 요청당 최대 수량. 실습용 정책이며 실제 업무 기준이 아니다.
-MAX_STOCK_QUANTITY = 1_000_000
+# 입고, 출고, 주문의 요청당 최대 수량. 실습용 공통 정책이며 실제 업무 기준이 아니다.
+MAX_REQUEST_QUANTITY = 1_000_000
 
 ProductId = Annotated[int, Path(ge=1, le=SQLITE_MAX_INTEGER)]
 
@@ -32,7 +32,19 @@ class ProductResponse(BaseModel):
 
 
 class StockChange(BaseModel):
-    quantity: Annotated[int, Field(strict=True, ge=1, le=MAX_STOCK_QUANTITY)]
+    quantity: Annotated[int, Field(strict=True, ge=1, le=MAX_REQUEST_QUANTITY)]
+
+
+class OrderCreate(BaseModel):
+    product_id: Annotated[int, Field(strict=True, ge=1, le=SQLITE_MAX_INTEGER)]
+    quantity: Annotated[int, Field(strict=True, ge=1, le=MAX_REQUEST_QUANTITY)]
+
+
+class OrderCreateResponse(BaseModel):
+    id: int
+    product_id: int
+    quantity: int
+    status: Literal["completed"]
 
 
 class ErrorResponse(BaseModel):
@@ -185,3 +197,30 @@ def issue_stock(product_id: ProductId, change: StockChange) -> ProductResponse:
         if row is None:
             raise_stock_update_error(connection, product_id, "Insufficient stock")
     return ProductResponse(id=row[0], name=row[1], stock=row[2])
+
+
+@app.post("/orders", status_code=status.HTTP_201_CREATED)
+def create_order(order: OrderCreate) -> OrderCreateResponse:
+    # 재고 차감과 주문 저장은 한 트랜잭션이므로 도중에 실패하면 함께 롤백된다.
+    with connect() as connection:
+        updated = connection.execute(
+            """
+            UPDATE products SET stock = stock - :quantity
+            WHERE id = :product_id AND stock >= :quantity
+            RETURNING id
+            """,
+            {"product_id": order.product_id, "quantity": order.quantity},
+        ).fetchone()
+        if updated is None:
+            raise_stock_update_error(connection, order.product_id, "Insufficient stock")
+        order_id, product_id, quantity, order_status = connection.execute(
+            """
+            INSERT INTO orders (product_id, quantity, status)
+            VALUES (?, ?, 'completed')
+            RETURNING id, product_id, quantity, status
+            """,
+            (order.product_id, order.quantity),
+        ).fetchone()
+    return OrderCreateResponse(
+        id=order_id, product_id=product_id, quantity=quantity, status=order_status
+    )

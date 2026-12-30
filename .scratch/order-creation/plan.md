@@ -207,16 +207,16 @@ uv run --locked python -m pytest tests/test_orders.py -q -k "<테스트 이름>"
 uv run --locked python -m pytest tests/test_orders.py -q
 ```
 
-- [ ] **1. 준비 REFACTOR:** `MAX_STOCK_QUANTITY`를 `MAX_REQUEST_QUANTITY`로 바꾸고, 입고·출고·주문에 공통으로 적용하는 실습용 정책이며 실제 업무 기준이 아님을 주석에 적는다. 전체 검증 예상: Ruff 두 검사 통과, `130 passed`
+- [x] **1. 준비 REFACTOR:** `MAX_STOCK_QUANTITY`를 `MAX_REQUEST_QUANTITY`로 바꾸고, 입고·출고·주문에 공통으로 적용하는 실습용 정책이며 실제 업무 기준이 아님을 주석에 적는다. 전체 검증 예상: Ruff 두 검사 통과, `130 passed`
 
 ### 주기 2-1: 기본 주문
 
-- [ ] **2. RED:** `test_create_order_records_order_and_decreases_stock` (1건)
+- [x] **2. RED:** `test_create_order_records_order_and_decreases_stock` (1건)
   - 검증: 재고 10에서 3개 주문 → 201, 응답 전체 필드, 응답과 같은 주문 기록 1건, 재고 7
   - 검출: 차감, 저장, 커밋 누락
   - 예상: `1 failed`. 경로가 없어 `404 != 201`
-- [ ] **3. GREEN:** 기본 `int` 입력으로 `UPDATE`와 `INSERT`를 `connect()` 블록 하나에서 순서대로 실행하고 응답은 블록 뒤에 만든다. 재고 조건과 갱신 실패 처리는 아직 넣지 않는다. 예상: `1 passed`
-- [ ] **4. 확인 테스트:** 다음 9건을 추가한다. 예상: 파일 전체 `10 passed`
+- [x] **3. GREEN:** 기본 `int` 입력으로 `UPDATE`와 `INSERT`를 `connect()` 블록 하나에서 순서대로 실행하고 응답은 블록 뒤에 만든다. 재고 조건과 갱신 실패 처리는 아직 넣지 않는다. 예상: `1 passed`
+- [x] **4. 확인 테스트:** 다음 9건을 추가한다. 예상: 파일 전체 `10 passed`
 
   | 테스트 | 핵심 검증 | 검출하는 잘못된 구현 | 건수 |
   |---|---|---|---:|
@@ -230,7 +230,7 @@ uv run --locked python -m pytest tests/test_orders.py -q
 
 ### 주기 2-2: 입력 검증
 
-- [ ] **5. RED:** 다음 19건. 재고를 2,000,000으로 설정하고 422, 오류 위치, 재고 유지, 주문 0건을 확인한다.
+- [x] **5. RED:** 다음 19건. 재고를 2,000,000으로 설정하고 422, 오류 위치, 재고 유지, 주문 0건을 확인한다.
 
   | 테스트 | 입력 | 오류 위치 | 예상 |
   |---|---|---|---|
@@ -246,8 +246,8 @@ uv run --locked python -m pytest tests/test_orders.py -q
     - `10**30`, `2**63`: `OverflowError`
   - 누락, `null`, `1.5`는 기본 `int`에서도 거부되어 처음부터 통과한다.
 
-- [ ] **6. GREEN:** 두 필드에 `strict=True`, `ge=1`을 적용하고 상한은 각각 `SQLITE_MAX_INTEGER`, `MAX_REQUEST_QUANTITY`로 둔다. 예상: 해당 테스트 `19 passed`, 파일 전체 `29 passed`
-- [ ] **7. 확인 테스트:** 다음 5건을 추가하고 재고 유지와 주문 0건도 확인한다. 예상: 파일 전체 `34 passed`
+- [x] **6. GREEN:** 두 필드에 `strict=True`, `ge=1`을 적용하고 상한은 각각 `SQLITE_MAX_INTEGER`, `MAX_REQUEST_QUANTITY`로 둔다. 예상: 해당 테스트 `19 passed`, 파일 전체 `29 passed`
+- [x] **7. 확인 테스트:** 다음 5건을 추가하고 재고 유지와 주문 0건도 확인한다. 예상: 파일 전체 `34 passed`
 
   | 테스트 | 핵심 검증 | 검출하는 잘못된 구현 | 건수 |
   |---|---|---|---:|
@@ -259,7 +259,7 @@ uv run --locked python -m pytest tests/test_orders.py -q
 
 기존 `raise_stock_update_error()`가 404와 409를 함께 구분하므로 한 주기로 묶는다.
 
-- [ ] **8. RED:** 다음 4건. 예상: `4 failed`
+- [x] **8. RED:** 다음 4건. 예상: `4 failed`
 
   | 테스트 | 핵심 검증 | 검출하는 잘못된 구현 | 예상 실패 원인 | 건수 |
   |---|---|---|---|---:|
@@ -267,8 +267,8 @@ uv run --locked python -m pytest tests/test_orders.py -q
   | `test_create_order_rejection_preserves_existing_order` | 재고 10에서 3개 성공 후 8개는 409. 재고 7, 기존 주문 1건의 모든 필드 유지, 추가 기록 없음 | 기존 주문 훼손, 최초 재고와 비교 | `products`의 `CHECK` 위반 | 1 |
   | `test_create_order_product_not_found` | 재고 7인 상품만 있을 때 다음 ID 주문 → 404, 본문 `{"detail": "Product not found"}`, 재고 7, 주문 0건 | 외래 키 오류로 500 | 외래 키 위반 | 1 |
 
-- [ ] **9. GREEN:** `UPDATE`에 `stock >= :quantity`를 추가한다. 반환된 행이 없으면 `INSERT` 전에 `raise_stock_update_error(connection, order.product_id, "Insufficient stock")`를 호출한다. 예상: 해당 테스트 `4 passed`, 파일 전체 `38 passed`
-- [ ] **10. 확인 테스트:** `test_create_order_validates_input_before_product` (1건)
+- [x] **9. GREEN:** `UPDATE`에 `stock >= :quantity`를 추가한다. 반환된 행이 없으면 `INSERT` 전에 `raise_stock_update_error(connection, order.product_id, "Insufficient stock")`를 호출한다. 예상: 해당 테스트 `4 passed`, 파일 전체 `38 passed`
+- [x] **10. 확인 테스트:** `test_create_order_validates_input_before_product` (1건)
   - 준비: 재고 7인 상품만 등록한다.
   - 요청: 다음 상품 ID와 수량 `-1`
   - 검증: 422, 오류 1건, 위치 `["body", "quantity"]`, 기존 재고 7, 주문 0건
@@ -279,7 +279,7 @@ uv run --locked python -m pytest tests/test_orders.py -q
 
 **목적:** 재고가 차감된 뒤 주문 저장이 실패했을 때 차감이 롤백되는지 검증한다.
 
-- [ ] **11. 확인 테스트:** `test_create_order_rolls_back_when_insert_fails` (1건)
+- [x] **11. 확인 테스트:** `test_create_order_rolls_back_when_insert_fails` (1건)
 
   재고를 10으로 설정하고 임시 DB에 다음 트리거를 만든 뒤 3개를 주문한다.
 
@@ -310,13 +310,13 @@ uv run --locked python -m pytest tests/test_orders.py -q
 
 ### Task 2 완료
 
-- [ ] **12. REFACTOR와 전체 검증:** 차감 SQL은 출고와 합치지 않는다. 예상: Ruff 두 검사 통과, `170 passed`
+- [x] **12. REFACTOR와 전체 검증:** 차감 SQL은 출고와 합치지 않는다. 예상: Ruff 두 검사 통과, `170 passed`
 
   다음은 테스트로 찾기 어려우므로 코드로 확인한다.
   - 재고 검사와 차감이 `UPDATE` 한 문장인가
   - 커밋 예외를 삼키는 코드가 없는가
 
-- [ ] **13. 기록, 보고, 중단:** 진행 기록에 실제 결과를 적고 보고한 뒤 중단한다.
+- [x] **13. 기록, 보고, 중단:** 진행 기록에 실제 결과를 적고 보고한 뒤 중단한다.
   커밋 제안: `feat: 주문 생성 API 구현` (본문에 상수 이름을 바꾼 이유 포함)
 
 ---
@@ -472,6 +472,7 @@ Superpowers 원본 절차와의 차이는 [재고 입출고 계획의 비교](..
 - 계획 수립 시 기준 커밋: `ad2ae22` (사용자 제공)
 - 구현 전 기준 커밋: `abe5ec2` (사용자 제공)
 - Task 1 시작 전 기준 상태: 개발 서버 종료 확인, Ruff 두 검사 통과, `118 passed`
+- Task 2 시작 전 기준 상태: Ruff 두 검사 통과, `130 passed`
 - 정상 구현 검증 커밋: 미확보
 - 디버깅 실습 기준 커밋: 미확보
 
@@ -479,8 +480,8 @@ Superpowers 원본 절차와의 차이는 [재고 입출고 계획의 비교](..
 
 | 단계 | 상태 | 실제 전체 검증 결과 | 사용자 커밋 |
 |---|---|---|---|
-| Task 1 | 완료 | Ruff 두 검사 통과, `130 passed` | — |
-| Task 2 | 대기 | 미실행 | — |
+| Task 1 | 완료 | Ruff 두 검사 통과, `130 passed` | `e31def4` |
+| Task 2 | 완료 | Ruff 두 검사 통과, `170 passed` | 대기 |
 | Task 3 | 대기 | 미실행 | — |
 | 교차 검토 | 대기 | 미실행 | — |
 | 승인 단계 A | 대기 (별도 승인 필요) | 해당 없음 | — |
@@ -492,10 +493,11 @@ Superpowers 원본 절차와의 차이는 [재고 입출고 계획의 비교](..
 |---|---|---|---|
 | 1-1 | `1 failed`. 외래 키 검사가 꺼져 있어 `[0, 0] != [1, 1]` | `1 passed`, 파일 전체 `10 passed` | 해당 없음 |
 | 1-2 | `11 failed`. 모두 `sqlite3.OperationalError: no such table: orders` | `11 passed`, 파일 전체 `21 passed` | 해당 없음 |
-| 2-1 | 미실행 | 미실행 | 미실행 |
-| 2-2 | 미실행 | 미실행 | 미실행 |
-| 2-3 | 미실행 | 미실행 | 미실행 |
-| 2-4 | 해당 없음 | 해당 없음 | 미실행 |
+| 2-1 | `1 failed`. 경로가 없어 `404 != 201` | `1 passed` | 9건 처음부터 통과, 파일 전체 `10 passed` |
+| 2-2 수량 | `7 failed, 3 passed`. `"10"`, `10.0`, `true`, `1_000_001`은 201 반환. `0`, `-1`은 `orders`의 `CHECK` 위반. `10**30`은 `OverflowError` | 아래 행과 함께 `19 passed`, 파일 전체 `29 passed` | 아래 행에 기록 |
+| 2-2 상품 ID | `6 failed, 3 passed`. `"1"`, `1.0`, `true`는 201 반환. `0`, `-1`은 외래 키 위반. `2**63`은 `OverflowError` | 위 행과 같음 | 5건 처음부터 통과, 파일 전체 `34 passed` |
+| 2-3 | 4건을 나눠 실행해 모두 실패. 재고 초과 2건과 기존 주문 보존 1건은 `products`의 `CHECK` 위반, 없는 상품 1건은 외래 키 위반 | `4 passed`, 파일 전체 `38 passed` | 1건 처음부터 통과, 파일 전체 `39 passed` |
+| 2-4 | 해당 없음 | 해당 없음 | 1건 처음부터 통과, 파일 전체 `40 passed` |
 | Task 3 | 미실행 | 미실행 | 미실행 |
 
 ### 판단과 계획 변경
@@ -505,3 +507,5 @@ Superpowers 원본 절차와의 차이는 [재고 입출고 계획의 비교](..
 | Task 1 | `tests/test_database.py`에 fixture `new_database`와 `get_orders()` 추가 | 주문 테스트의 준비와 기록 확인이 반복됨. 기존 `product_id` fixture는 두 DB 구조로 실행되어 계획한 건수가 달라짐 | 계획 내 사소한 판단 |
 | Task 1 | 계획에 명령이 없는 서버 종료 확인에 포트와 프로세스 조회를 1회 실행 | 1번 절차에 필요한 읽기 전용 확인임 | 사용자에게 보고 |
 | Task 1 | 1-2의 RED 명령을 한 번 더 실행하고 출력에서 오류 줄만 집계 | 첫 출력이 잘려 11건의 실패 원인을 모두 확인할 수 없었음 | 사용자에게 보고 |
+| Task 2 | 2-2와 2-3의 RED를 `-k` 조건으로 나눠 실행 | 예외 출력이 길어 잘리면 실패 원인을 모두 확인할 수 없음 | 계획 내 사소한 판단 |
+| Task 2 | 2-4 이후 `ruff format --check`가 `app/main.py`의 줄바꿈 1곳에서 실패하여 직접 수정하고 전체 검증을 재실행 | 한 줄에 들어가는 함수 호출을 여러 줄로 작성함. 동작 변경 없음 | 계획 내 사소한 판단 |
