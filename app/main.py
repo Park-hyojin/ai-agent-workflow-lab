@@ -1,7 +1,7 @@
 import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated, NoReturn
+from typing import Annotated, Any, NoReturn
 
 from fastapi import FastAPI, HTTPException, Path, Request, status
 from fastapi.encoders import jsonable_encoder
@@ -33,6 +33,26 @@ class ProductResponse(BaseModel):
 
 class StockChange(BaseModel):
     quantity: Annotated[int, Field(strict=True, ge=1, le=MAX_STOCK_QUANTITY)]
+
+
+class ErrorResponse(BaseModel):
+    detail: str
+
+
+def error_response(description: str, detail: str) -> dict[str, Any]:
+    """OpenAPI에 표시할 오류 응답을 정의한다. 실제 응답에는 영향을 주지 않는다."""
+    return {
+        "model": ErrorResponse,
+        "description": description,
+        "content": {"application/json": {"example": {"detail": detail}}},
+    }
+
+
+BODY_PARSE_ERROR = error_response(
+    "요청 본문의 정수가 Python의 정수 변환 제한(기본 4,300자리)을 초과함",
+    "There was an error parsing the body",
+)
+PRODUCT_NOT_FOUND = error_response("상품이 없음", "Product not found")
 
 
 @asynccontextmanager
@@ -68,7 +88,11 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/products", status_code=status.HTTP_201_CREATED)
+@app.post(
+    "/products",
+    status_code=status.HTTP_201_CREATED,
+    responses={status.HTTP_400_BAD_REQUEST: BODY_PARSE_ERROR},
+)
 def create_product(product: ProductCreate) -> ProductResponse:
     with connect() as connection:
         product_id, name, stock = connection.execute(
@@ -78,7 +102,10 @@ def create_product(product: ProductCreate) -> ProductResponse:
     return ProductResponse(id=product_id, name=name, stock=stock)
 
 
-@app.get("/products/{product_id}")
+@app.get(
+    "/products/{product_id}",
+    responses={status.HTTP_404_NOT_FOUND: PRODUCT_NOT_FOUND},
+)
 def get_product(product_id: ProductId) -> ProductResponse:
     with connect() as connection:
         row = connection.execute(
@@ -105,7 +132,17 @@ def raise_stock_update_error(
     raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=conflict_detail)
 
 
-@app.post("/products/{product_id}/stock/receive")
+@app.post(
+    "/products/{product_id}/stock/receive",
+    responses={
+        status.HTTP_400_BAD_REQUEST: BODY_PARSE_ERROR,
+        status.HTTP_404_NOT_FOUND: PRODUCT_NOT_FOUND,
+        status.HTTP_409_CONFLICT: error_response(
+            "입고 후 재고가 SQLite 정수 최댓값(2^63-1)을 초과함",
+            "Stock limit exceeded",
+        ),
+    },
+)
 def receive_stock(product_id: ProductId, change: StockChange) -> ProductResponse:
     with connect() as connection:
         row = connection.execute(
@@ -125,7 +162,16 @@ def receive_stock(product_id: ProductId, change: StockChange) -> ProductResponse
     return ProductResponse(id=row[0], name=row[1], stock=row[2])
 
 
-@app.post("/products/{product_id}/stock/issue")
+@app.post(
+    "/products/{product_id}/stock/issue",
+    responses={
+        status.HTTP_400_BAD_REQUEST: BODY_PARSE_ERROR,
+        status.HTTP_404_NOT_FOUND: PRODUCT_NOT_FOUND,
+        status.HTTP_409_CONFLICT: error_response(
+            "출고 수량이 현재 재고를 초과함", "Insufficient stock"
+        ),
+    },
+)
 def issue_stock(product_id: ProductId, change: StockChange) -> ProductResponse:
     with connect() as connection:
         row = connection.execute(
