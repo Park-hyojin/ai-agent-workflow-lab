@@ -3,7 +3,11 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated, NoReturn
 
-from fastapi import FastAPI, HTTPException, Path, status
+from fastapi import FastAPI, HTTPException, Path, Request, status
+from fastapi.encoders import jsonable_encoder
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.database import connect, init_db
@@ -38,6 +42,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="AI Agent Workflow Lab", lifespan=lifespan)
+
+
+@app.exception_handler(RequestValidationError)
+async def handle_validation_error(
+    request: Request, error: RequestValidationError
+) -> JSONResponse:
+    """기본 422 응답을 유지하고, 직렬화할 수 없을 때만 입력값을 제외한다."""
+    try:
+        return await request_validation_exception_handler(request, error)
+    except (ValueError, RecursionError):
+        # 무한대, NaN, 잘못된 유니코드, 지나치게 깊은 중첩은 응답에 담을 수 없다.
+        details = [
+            {key: value for key, value in detail.items() if key != "input"}
+            for detail in error.errors()
+        ]
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content={"detail": jsonable_encoder(details)},
+    )
 
 
 @app.get("/health")

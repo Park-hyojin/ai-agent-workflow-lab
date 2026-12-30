@@ -17,6 +17,14 @@ INVALID_PAYLOADS = [
     pytest.param({"quantity": 10**30}, id="huge"),
 ]
 INVALID_PRODUCT_IDS = ["abc", "0", str(2**63)]
+# 파싱은 되지만 오류 응답에 그대로 담으면 JSON으로 직렬화할 수 없는 본문
+UNSERIALIZABLE_BODIES = [
+    pytest.param('{"quantity": 1e309}', id="infinity"),
+    pytest.param('{"quantity": NaN}', id="nan"),
+    pytest.param(r'{"quantity": "\ud800"}', id="lone-surrogate"),
+    pytest.param('{"quantity": ' + "[" * 1000 + "]" * 1000 + "}", id="deep-nesting"),
+    pytest.param('{"other": 1e309}', id="missing-with-infinity"),
+]
 
 
 @pytest.fixture
@@ -37,6 +45,59 @@ def get_stock(client, product_id):
     response = client.get(f"/products/{product_id}")
     assert response.status_code == 200
     return response.json()["stock"]
+
+
+@pytest.mark.parametrize("action", ["receive", "issue"])
+@pytest.mark.parametrize("body", UNSERIALIZABLE_BODIES)
+def test_stock_change_rejects_unserializable_input(client, product, action, body):
+    set_stock(product["id"], 7)
+    # 서버 예외를 다시 발생시키지 않고 실제 응답의 상태 코드를 확인한다.
+    raw_client = TestClient(app, raise_server_exceptions=False)
+
+    response = raw_client.post(
+        f"/products/{product['id']}/stock/{action}",
+        content=body,
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "quantity"]
+    assert get_stock(client, product["id"]) == 7
+
+
+@pytest.mark.parametrize("action", ["receive", "issue"])
+def test_stock_change_rejects_undecodable_body(client, product, action):
+    set_stock(product["id"], 7)
+    raw_client = TestClient(app, raise_server_exceptions=False)
+
+    response = raw_client.post(
+        f"/products/{product['id']}/stock/{action}",
+        content=b"\xff",
+        headers={"Content-Type": "text/plain"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body"]
+    assert get_stock(client, product["id"]) == 7
+
+
+@pytest.mark.parametrize("action", ["receive", "issue"])
+def test_stock_change_keeps_default_validation_error(client, product, action):
+    response = client.post(
+        f"/products/{product['id']}/stock/{action}", json={"quantity": 1.5}
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": [
+            {
+                "type": "int_type",
+                "loc": ["body", "quantity"],
+                "msg": "Input should be a valid integer",
+                "input": 1.5,
+            }
+        ]
+    }
 
 
 def test_receive_stock_increases_stock(client, product):

@@ -95,6 +95,45 @@ def test_create_product_rejects_invalid_name(client, payload):
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        '{"name": 1e309}',
+        '{"name": NaN}',
+        r'{"name": "\ud800"}',
+        '{"name": ' + "[" * 1000 + "]" * 1000 + "}",
+    ],
+    ids=["infinity", "nan", "lone-surrogate", "deep-nesting"],
+)
+def test_create_product_rejects_unserializable_input(client, body):
+    # 서버 예외를 다시 발생시키지 않고 실제 응답의 상태 코드를 확인한다.
+    raw_client = TestClient(app, raise_server_exceptions=False)
+
+    response = raw_client.post(
+        "/products", content=body, headers={"Content-Type": "application/json"}
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "name"]
+    with database.connect() as connection:
+        count = connection.execute("SELECT COUNT(*) FROM products").fetchone()[0]
+    assert count == 0
+
+
+def test_create_product_rejects_undecodable_body(client):
+    raw_client = TestClient(app, raise_server_exceptions=False)
+
+    response = raw_client.post(
+        "/products", content=b"\xff", headers={"Content-Type": "text/plain"}
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body"]
+    with database.connect() as connection:
+        count = connection.execute("SELECT COUNT(*) FROM products").fetchone()[0]
+    assert count == 0
+
+
 def test_get_product_not_found(client):
     response = client.get("/products/1")
 
