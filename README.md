@@ -16,6 +16,7 @@ Superpowers, Multi-Agent, Git Worktree를 실습합니다.
 | [01. 개발 환경 구성](docs/01_environment.md) | Python 개발 환경, 기본 API, AI Agent 공통 지침 |
 | [02. Agent Skills 기초](docs/02_agent_skills.md) | Skill 구조와 호출 방식, 상품 API 구현 |
 | [03. Agent Skills 탐색 및 활용](docs/03_skill_discovery.md) | 외부 Skill 검토와 설치, 재고·주문 업무 규칙 정의 |
+| [04. Superpowers 기반 개발](docs/04_superpowers.md) | 설계, 계획, TDD, 교차 검토 절차와 재고 입출고 구현 |
 | [GLOSSARY.md](GLOSSARY.md) | 재고·주문 도메인 용어집 |
 
 ## 기술 스택
@@ -44,6 +45,8 @@ ai-agent-workflow-lab/
 │       ├── setup-matt-pocock-skills/
 │       ├── LICENSE-mattpocock.txt
 │       └── LICENSE-vercel.txt
+├── .scratch/
+│   └── inventory-stock/  # 재고 입출고 명세(spec.md)와 구현 계획(plan.md)
 ├── app/
 │   ├── database.py       # SQLite 연결, 테이블 생성 및 기존 DB 반영
 │   └── main.py           # FastAPI 애플리케이션
@@ -53,11 +56,13 @@ ai-agent-workflow-lab/
 │   │   └── issue-tracker.md     # 로컬 이슈 관리 규칙
 │   ├── 01_environment.md        # 01단계 학습 기록
 │   ├── 02_agent_skills.md       # 02단계 학습 기록
-│   └── 03_skill_discovery.md    # 03단계 학습 기록
+│   ├── 03_skill_discovery.md    # 03단계 학습 기록
+│   └── 04_superpowers.md        # 04단계 학습 기록
 ├── tests/
 │   ├── conftest.py       # 테스트 DB 격리 및 공통 fixture
 │   ├── test_database.py  # DB 제약 및 기존 DB 반영 테스트
 │   ├── test_health.py    # 상태 확인 API 테스트
+│   ├── test_openapi.py   # OpenAPI 응답 명세 테스트
 │   ├── test_products.py  # 상품 API 테스트
 │   └── test_stock.py     # 재고 입출고 API 테스트
 ├── .gitignore
@@ -97,6 +102,16 @@ uv sync --locked
 
 ## 서버 실행
 
+### 실행 전 확인: 기존 데이터베이스
+
+재고 기능 추가 전에 만든 `inventory.db`가 있으면 재고 기능이 포함된 버전을 처음 실행하기 전에 서버를 종료하고 `inventory.db`를 백업하는 것을 권장합니다.
+`--reload`로 실행 중인 서버는 코드가 바뀌면 자동으로 다시 시작되므로 코드를 갱신하기 전에 종료합니다.
+
+서버를 시작하면 `products` 테이블에 `stock` 컬럼이 자동으로 추가됩니다.
+기존 상품의 `id`와 `name`은 유지되고 재고는 0으로 시작합니다. 이미 `stock` 컬럼이 있으면 변경하지 않습니다.
+
+### 실행
+
 ```powershell
 uv run --locked uvicorn app.main:app --reload --port 8002
 ```
@@ -110,14 +125,6 @@ uv run --locked uvicorn app.main:app --reload --port 8002
 
 서버를 시작하면 프로젝트 루트에 실습용 데이터베이스 `inventory.db`가 없을 경우 생성됩니다.
 자동화 테스트는 테스트마다 별도의 임시 데이터베이스를 사용합니다.
-
-### 기존 데이터베이스 반영
-
-재고 기능 추가 전에 만든 `inventory.db`가 있으면 서버를 시작할 때 `products` 테이블에 `stock` 컬럼이 자동으로 추가됩니다.
-기존 상품의 `id`와 `name`은 유지되고 재고는 0으로 시작합니다. 이미 `stock` 컬럼이 있으면 변경하지 않습니다.
-
-재고 기능이 포함된 버전을 처음 실행하기 전에 서버를 종료하고 `inventory.db`를 백업하는 것을 권장합니다.
-`--reload`로 실행 중인 서버는 코드가 바뀌면 자동으로 다시 시작되므로 코드를 갱신하기 전에 종료합니다.
 
 ## API
 

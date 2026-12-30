@@ -6,8 +6,8 @@ AI Agent Workflow Lab · v1.1 · 확정 · 2026-12-28
 
 - 기간 1~2주 · 실습 20시간 + 예비 5시간 = 최대 25시간
 - 하루 최대 2시간 30분. 단계별 시간은 기록과 검토를 포함한 예상치다. 일찍 끝나면 다음 단계에 들어가도 된다.
-- 저장소 `ai-agent-workflow-lab` · 03. Agent Skills 탐색 및 활용 완료
-- 다음 학습 단계는 04. Superpowers 기반 개발이다.
+- 저장소 `ai-agent-workflow-lab` · 04. Superpowers 기반 개발 완료
+- 다음 학습 단계는 05. 디버깅 및 검증이다.
 
 ## 진행표
 
@@ -19,7 +19,7 @@ AI Agent Workflow Lab · v1.1 · 확정 · 2026-12-28
 | 01 | 개발 환경 구성 | 2시간 | 완료 | 약 2시간 | 01_environment.md |
 | 02 | Agent Skills 기초 | 1.5시간 | 완료 | 미측정 | 02_agent_skills.md |
 | 03 | Agent Skills 탐색 및 활용 | 1.5시간 | 완료 | 미측정 | 03_skill_discovery.md |
-| 04 | Superpowers 기반 개발 | 2.5시간 | 대기 | — | 04_superpowers.md |
+| 04 | Superpowers 기반 개발 | 2.5시간 | 완료 | 미측정 | 04_superpowers.md |
 | 05 | 디버깅 및 검증 | 1.5시간 | 대기 | — | 05_debugging.md |
 | 06 | Custom Skills 제작 | 2시간 | 대기 | — | 06_custom_skills.md |
 | 07 | Multi-Agent 및 Custom Agents | 2.5시간 | 대기 | — | 07_multi_agent.md |
@@ -30,20 +30,22 @@ AI Agent Workflow Lab · v1.1 · 확정 · 2026-12-28
 
 ### 다음 세션에 전달할 내용
 
-- 현재 단계 — 03. Agent Skills 탐색 및 활용 완료
-- 다음 단계 — 04. Superpowers 기반 개발
+- 현재 단계 — 04. Superpowers 기반 개발 완료
+- 다음 단계 — 05. 디버깅 및 검증
 - 저장소 — ai-agent-workflow-lab
-- 기준 브랜치 — main
-- 학습 기록 — docs/01_environment.md, docs/02_agent_skills.md, docs/03_skill_discovery.md
+- 기준 브랜치 — main. 04단계 작업 브랜치는 `feat/inventory`이며 main에 병합하지 않음
+- 학습 기록 — docs/01_environment.md, docs/02_agent_skills.md, docs/03_skill_discovery.md, docs/04_superpowers.md
+- 명세와 구현 기록 — `.scratch/inventory-stock/`의 spec.md, plan.md
 - 개발 환경 — Windows 11, PowerShell 7.7.1, Python 3.13.16, uv 0.14.0
 - 실행 환경 — FastAPI, Uvicorn, Pydantic, pytest, HTTPX2, Ruff
 - Agent 환경 — Codex CLI 0.180.0, Claude Code CLI 2.1.330, Claude Code VS Code 확장 2.1.358(02단계 구현에 사용), Herdr TUI 0.9.5
-- 구현 상태 — Health API, 상품 등록 및 단건 조회 API(SQLite). 재고·주문 기능은 미구현
+- 구현 상태 — Health API, 상품 등록 및 단건 조회 API, 재고 입출고 API(SQLite). 주문 기능은 미구현
 - 업무 규칙 — 재고·주문 규칙 10개, 단계별 보류 사항, 제외 범위 확정. docs/03_skill_discovery.md 8장 참조
 - 도메인 용어 — GLOSSARY.md 기준. ADR은 작성하지 않음
-- 데이터베이스 — 실습용은 루트의 `inventory.db`(Git 제외), 테스트용은 테스트별 임시 DB
-- 검증 결과(02단계) — Ruff 통과, pytest 19 passed, Swagger UI 수동 검증 완료. 03단계는 코드 변경이 없어 재실행하지 않음
+- 데이터베이스 — 실습용은 루트의 `inventory.db`(Git 제외), 테스트용은 테스트별 임시 DB. 2026-12-30 실습용 DB에 `stock` 컬럼을 반영했으며, 반영 전 백업은 `inventory.backup.db`(Git 제외)
+- 검증 결과(04단계) — Ruff 통과, pytest 118 passed, Codex 독립 교차 검토에서 확정적인 구현 결함 없음, 사용자의 Swagger UI 확인과 ChatGPT의 반영 후 DB 검증 완료. 실습용 DB에 실제 입출고 요청은 보내지 않음
 - 설치한 Skill — `.claude/skills/`에 find-skills, setup-matt-pocock-skills, grill-with-docs, grilling, domain-modeling. 모두 유지하며 Codex 경로에는 설치하지 않음. 원본 라이선스는 같은 폴더의 LICENSE-vercel.txt, LICENSE-mattpocock.txt
+- 설치한 Plugin — Superpowers 7.0.2(`claude-plugins-official`, 커밋 `22f0b46`). 04단계에서는 Claude Code에만 Local 범위로 설치했으며 유지함. 설치 화면의 다른 마켓플레이스 `anthropic-plugin-directory`는 7.1.0(`522986d`, ChatGPT가 원본 manifest에서 확인)이며 설치하지 않음. 설정 파일 `.claude/settings.local.json`은 사용자 전역 Git 제외 규칙으로만 제외됨
 - Skill 설정 — 이슈는 로컬 Markdown(`.scratch/`), Triage 미사용, 도메인 문서는 Single-context. `docs/agents/` 참조
 - 지침 관리 — AGENTS.md 공통 규칙과 CLAUDE.md 참조 구성 완료
 - 지침 검증 — 두 CLI의 새 세션에서 공통 규칙 인식 확인(01단계), Claude Code와 Codex의 새 세션에서 이슈·도메인 문서 지침 6개 항목 인식 확인(03단계)
@@ -51,15 +53,18 @@ AI Agent Workflow Lab · v1.1 · 확정 · 2026-12-28
 - 미확인 사항(01단계) — Codex Plugin 조회 지연 원인, 새로운 환경에서의 의존성 재현, Codex의 실제 작업 시 지침 준수 여부(Claude Code는 Plan 모드 구현 1회에서 확인)
 - 미확인 사항(02단계) — 암시적 호출의 Skill 사용 여부, 추가 리소스 실제 조회 여부
 - 미확인 사항(03단계) — Skills CLI 배포 코드 전체와 취약점, setup Skill의 첫 호출 실패 원인, 세션 로그를 통한 하위 Skill 호출 및 절차 준수 여부
-- 알려진 제한 — 상품명에 단독 서로게이트 입력 시 422가 아닌 500 반환
-- 보류 사항 — Herdr Hook 신뢰 승인, `.scratch/`의 Git 포함 여부(현재 제외 대상 아님)
-- Git 기준 — 03단계 시작 기준 커밋 `000bd6b`(02단계는 `7750eb9`)
-- 세션 재개 시 확인 — 실제 브랜치, 최신 커밋, 작업 트리, 원격 반영 상태. 03단계 결과물의 커밋과 Push 여부도 이 문서가 아닌 Git에서 확인
-- 누적 시간 — 02, 03단계 미측정으로 산정하지 않음(01단계 약 2시간)
+- 미확인 사항(04단계) — Hook 실행 로그, Subagent-driven 방식과 보조 스크립트의 실제 동작, 동시 입출고 요청, Codex가 보고한 `git status -sb` 2회의 실행 로그
+- 해결된 사항 — 상품명에 단독 서로게이트 입력 시 500 반환(`d49edc9`에서 422로 수정), `.scratch/`의 Git 포함 여부(포함하기로 결정)
+- 알려진 제한 — 입출고 중복 요청 방지 없음, `2^53`을 초과하는 정수의 JavaScript 정밀도, 깊은 중첩 입력의 환경별 차이. 전체 목록은 docs/04_superpowers.md 12장 참조
+- 보류 사항 — Herdr Hook 신뢰 승인, 대체 422 응답의 구조 검증 보강
+- Agent 운영 주의 — 04단계에서 Claude Code의 미승인 Python 실행과 프로젝트 외부 임시 파일 생성, Codex의 Git 금지 지침 위반이 있었음. 허용할 행동을 명시하고 코드 실행 전 승인 범위를 확인
+- Git 기준 — `feat/inventory`, 마지막 확인 커밋 `eb3b4ca`(04단계 학습 기록 작성 전). 04단계 브랜치는 main의 `a7204b1`에서 생성
+- 세션 재개 시 확인 — 실제 브랜치, 최신 커밋, 작업 트리, 원격 반영 상태. 04단계 학습 기록의 커밋, main 병합, Push 여부도 이 문서가 아닌 Git에서 확인
+- 누적 시간 — 02~04단계 미측정으로 산정하지 않음(01단계 약 2시간)
 
-04단계에서는 Superpowers의 제공자와 버전을 확인하고, 승인 후 기능 브랜치를 만든다.
-입출고 API 계약, 최대 수량, 재고 저장 구조, 기존 `inventory.db` 반영 방법을 먼저 결정한다.
-이후 테스트를 먼저 작성하는 방식으로 재고 입출고 기능을 구현한다.
+05단계를 시작할 때 실제 Git 상태를 다시 확인하고, `feat/inventory`의 병합 여부와 작업 브랜치를 먼저 정한다.
+주문 생성 API의 계약을 결정한 뒤 재고 차감을 구현하고 정상 동작을 검증한다.
+이후 별도 실습 브랜치에 오류를 넣고 새 세션에서 `systematic-debugging`으로 원인을 찾는다.
 
 > 최신 PLAN.md에서 현재 단계와 다음 행동을 확인해. 공통 지침과 해당 단계 기록을 읽고, 저장소가 있다면 Git 상태와 실제 파일을 대조해. 직접 확인할 수 없는 내용은 구분해 줘. 완료 항목, 미해결 문제, 다음 작업 범위를 간단히 보고하고 승인 전에는 파일이나 설정을 변경하지 마.
 
@@ -161,8 +166,8 @@ Test-Path -LiteralPath 'C:\Program Files\Git\bin\bash.exe' -PathType Leaf
 - `test-driven-development`와 `executing-plans`를 활용한다. 실패하는 테스트 확인 → 최소 구현 → 통과 확인 → 리팩터링 순서로 진행한다.
 - 수량이 0 이하이거나 재고를 초과하는 출고에서는 상태가 바뀌지 않는지 확인한다.
 
-- [ ] 정상 입출고와 잘못된 요청을 검증하고 구현 전후 테스트 결과를 기록했다.
-- [ ] 테스트를 먼저 실패시키는 이유와 각 Skill이 담당한 작업을 설명할 수 있다.
+- [x] 정상 입출고와 잘못된 요청을 검증하고 구현 전후 테스트 결과를 기록했다.
+- [x] 테스트를 먼저 실패시키는 이유와 각 Skill이 담당한 작업을 설명할 수 있다.
 
 ### 05. 디버깅 및 검증
 
