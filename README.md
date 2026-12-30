@@ -124,10 +124,10 @@ uv run --locked uvicorn app.main:app --reload --port 8002
 | 메서드 | 경로 | 설명 | 성공 | 오류 |
 | --- | --- | --- | --- | --- |
 | GET | `/health` | 상태 확인 | 200 | - |
-| POST | `/products` | 상품 등록 | 201 | 422 |
+| POST | `/products` | 상품 등록 | 201 | 400, 422 |
 | GET | `/products/{product_id}` | 상품 단건 조회 | 200 | 404, 422 |
-| POST | `/products/{product_id}/stock/receive` | 입고 | 200 | 404, 409, 422 |
-| POST | `/products/{product_id}/stock/issue` | 출고 | 200 | 404, 409, 422 |
+| POST | `/products/{product_id}/stock/receive` | 입고 | 200 | 400, 404, 409, 422 |
+| POST | `/products/{product_id}/stock/issue` | 출고 | 200 | 400, 404, 409, 422 |
 
 상품 등록 요청의 `name`은 앞뒤 공백을 제거한 후 1~100자여야 합니다.
 상품 등록, 조회, 입출고 응답은 `id`, `name`, `stock`을 반환합니다.
@@ -154,10 +154,11 @@ uv run --locked uvicorn app.main:app --reload --port 8002
 
 | 상태 코드 | 발생 조건 | `detail` |
 | --- | --- | --- |
+| 400 | 요청 본문의 정수가 Python의 정수 변환 제한(기본 4,300자리)을 초과함 | `There was an error parsing the body` |
 | 404 | 상품이 없음 | `Product not found` |
 | 409 | 출고 수량이 현재 재고를 초과함 | `Insufficient stock` |
 | 409 | 입고 후 재고가 SQLite 정수 최댓값(`2^63-1`)을 초과함 | `Stock limit exceeded` |
-| 422 | 요청 본문 또는 상품 ID가 검증 규칙에 맞지 않음 | 검증 오류 목록 |
+| 422 | JSON 구문 오류이거나, 요청 본문 또는 상품 ID가 검증 규칙에 맞지 않음 | 검증 오류 목록 |
 
 거부된 입출고 요청은 재고를 변경하지 않습니다.
 입출고 요청에는 중복 방지가 없어 같은 요청을 다시 보내면 다시 반영됩니다.

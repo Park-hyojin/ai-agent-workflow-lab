@@ -1,3 +1,5 @@
+import sys
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -78,6 +80,55 @@ def test_stock_change_rejects_undecodable_body(client, product, action):
 
     assert response.status_code == 422
     assert response.json()["detail"][0]["loc"] == ["body"]
+    assert get_stock(client, product["id"]) == 7
+
+
+@pytest.mark.parametrize("action", ["receive", "issue"])
+def test_stock_change_returns_400_above_int_digit_limit(client, product, action):
+    set_stock(product["id"], 7)
+    digit_limit = sys.get_int_max_str_digits()
+    assert digit_limit > 0  # 0이면 제한이 꺼져 있어 이 테스트의 전제가 성립하지 않는다.
+
+    response = client.post(
+        f"/products/{product['id']}/stock/{action}",
+        content='{"quantity": ' + "9" * (digit_limit + 1) + "}",
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "There was an error parsing the body"}
+    assert get_stock(client, product["id"]) == 7
+
+
+@pytest.mark.parametrize("action", ["receive", "issue"])
+def test_stock_change_returns_422_at_int_digit_limit(client, product, action):
+    set_stock(product["id"], 7)
+    digit_limit = sys.get_int_max_str_digits()
+    assert digit_limit > 0
+
+    response = client.post(
+        f"/products/{product['id']}/stock/{action}",
+        content='{"quantity": ' + "9" * digit_limit + "}",
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "quantity"]
+    assert get_stock(client, product["id"]) == 7
+
+
+@pytest.mark.parametrize("action", ["receive", "issue"])
+def test_stock_change_returns_422_for_json_syntax_error(client, product, action):
+    set_stock(product["id"], 7)
+
+    response = client.post(
+        f"/products/{product['id']}/stock/{action}",
+        content='{"quantity": }',
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["type"] == "json_invalid"
     assert get_stock(client, product["id"]) == 7
 
 
